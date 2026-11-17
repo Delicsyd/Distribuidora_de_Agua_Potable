@@ -30,6 +30,7 @@ class ApiAdminService
 
         return $this->cliente()->post($url, $datos);
     }
+
     public function postConImagenes(string $recurso, array $datos)
     {
         $url = config('services.api_admin.url') . '/' . $recurso;
@@ -48,10 +49,24 @@ class ApiAdminService
     {
         $url = config('services.api_admin.url') . '/' . $recurso . '/' . $id;
 
-        return $this->enviarFormData($url, $datos, true);
+        return $this->enviarFormData($url, $datos, 'PUT');
     }
 
-    private function enviarFormData(string $url, array $datos, bool $actualizar = false)
+    public function patch(string $recurso, int $id, array $datos)
+    {
+        $url = config('services.api_admin.url') . '/' . $recurso . '/' . $id;
+
+        return $this->cliente()->patch($url, $datos);
+    }
+
+    public function patchConImagenes(string $recurso, int $id, array $datos)
+    {
+        $url = config('services.api_admin.url') . '/' . $recurso . '/' . $id;
+
+        return $this->enviarFormData($url, $datos, 'PATCH');
+    }
+
+    private function enviarFormData(string $url, array $datos, ?string $metodo = null)
     {
         $peticion = $this->cliente();
         $campos = [];
@@ -76,8 +91,8 @@ class ApiAdminService
             $campos[$campo] = $valor;
         }
 
-        if ($actualizar) {
-            $campos['_method'] = 'PUT';
+        if ($metodo !== null) {
+            $campos['_method'] = $metodo;
         }
 
         return $peticion->post($url, $campos);

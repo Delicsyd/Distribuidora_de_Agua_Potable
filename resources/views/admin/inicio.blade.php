@@ -66,23 +66,25 @@
         </div>
 
         <div class="row g-4">
-            @php
-                $modulos = [
-                    ['label' => 'Roles', 'route' => 'admin.roles.index'],
-                    ['label' => 'Administradores', 'route' => 'admin.administradores.index'],
-                    ['label' => 'Categorías', 'route' => 'admin.categorias.index'],
-                    ['label' => 'Presentaciones', 'route' => 'admin.presentaciones.index'],
-                    ['label' => 'Marcas', 'route' => 'admin.marcas.index'],
-                    ['label' => 'Direcciones', 'route' => 'admin.direcciones.index'],
-                    ['label' => 'Métodos de pago', 'route' => 'admin.metodos-pago.index'],
-                    ['label' => 'Productos de pedido', 'route' => 'admin.productos-pedido.index'],
-                    ['label' => 'Repartidores', 'route' => 'admin.repartidores.index'],
-                    ['label' => 'Entregas', 'route' => 'admin.entregas.index'],
-                    ['label' => 'Usuarios', 'route' => 'admin.usuarios.index'],
-                    ['label' => 'Proveedores', 'route' => 'admin.proveedores.index'],
-                    ['label' => 'Productos', 'route' => 'admin.productos.index'],
-                ];
-            @endphp
+ @php
+    $modulos = [
+        ['label' => 'Roles', 'route' => 'admin.roles.index'],
+        ['label' => 'Administradores', 'route' => 'admin.administradores.index'],
+        ['label' => 'Categorías', 'route' => 'admin.categorias.index'],
+        ['label' => 'Presentaciones', 'route' => 'admin.presentaciones.index'],
+        ['label' => 'Marcas', 'route' => 'admin.marcas.index'],
+        ['label' => 'Direcciones', 'route' => 'admin.direcciones.index'],
+        ['label' => 'Métodos de pago', 'route' => 'admin.metodos-pago.index'],
+        ['label' => 'Productos de pedido', 'route' => 'admin.productos-pedido.index'],
+        ['label' => 'Repartidores', 'route' => 'admin.repartidores.index'],
+        ['label' => 'Entregas', 'route' => 'admin.entregas.index'],
+        ['label' => 'Usuarios', 'route' => 'admin.usuarios.index'],
+        ['label' => 'Clientes', 'route' => 'admin.clientes.index'],
+        ['label' => 'Proveedores', 'route' => 'admin.proveedores.index'],
+        ['label' => 'Productos', 'route' => 'admin.productos.index'],
+        ['label' => 'Pedidos', 'route' => 'admin.pedidos.index'],
+    ];
+@endphp
 
             @foreach ($modulos as $modulo)
                 <div class="col-md-6 col-lg-4">

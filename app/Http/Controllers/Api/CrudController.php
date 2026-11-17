@@ -41,6 +41,7 @@ class CrudController extends Controller
         'repartidores' => ['imagen'],
         'entregas' => ['imagen'],
         'proveedores' => ['imagen'],
+        'clientes' => ['imagen'],
     ];
 
     private const RESOURCES = [

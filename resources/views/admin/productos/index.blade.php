@@ -139,7 +139,12 @@
                             {{ !empty($producto['estado']) ? 'Activo' : 'Inactivo' }}
                         </td>
 
-                        <td class="acciones">
+                       <td class="acciones">
+    <a href="{{ route('admin.productos.show', $producto['id']) }}"
+       style="background: #0d9488;">
+        Ver
+    </a>
+
     <a href="{{ route('admin.productos.edit', $producto['id']) }}">
         Editar
     </a>

@@ -50,9 +50,13 @@ Route::controller(AdminAuthController::class)
 
     });
 
-// NUEVA RUTA: CONSULTAR PRODUCTOS MEDIANTE HTTP CLIENT
+//CONSULTAR PRODUCTOS MEDIANTE HTTP CLIENT
 Route::get('/admin/productos', [AdminProductoController::class, 'index'])
     ->name('admin.productos.index');
+    
+Route::get('/admin/productos/{id}', [AdminProductoController::class, 'show'])
+    ->whereNumber('id')
+    ->name('admin.productos.show');
 
 Route::get('/admin/productos/crear', [AdminProductoController::class, 'create'])
     ->name('admin.productos.create');
@@ -69,6 +73,7 @@ Route::put('/admin/productos/{id}', [AdminProductoController::class, 'update'])
 Route::delete('/admin/productos/{id}', [AdminProductoController::class, 'destroy'])
     ->name('admin.productos.destroy');
 
+
 foreach ([
     'roles',
     'administradores',
@@ -82,35 +87,54 @@ foreach ([
     'entregas',
     'usuarios',
     'proveedores',
+    'clientes',
+    'pedidos',
 ] as $recurso) {
 
+    // Consultar todos los registros
     Route::get("/admin/{$recurso}", function () use ($recurso) {
         return app(AdminResourceController::class)->index($recurso);
     })->name("admin.{$recurso}.index");
 
-    Route::get("/admin/{$recurso}/crear", function () use ($recurso) {
-        return app(AdminResourceController::class)->create($recurso);
-    })->name("admin.{$recurso}.create");
-
-    Route::post("/admin/{$recurso}", function (Request $request) use ($recurso) {
-    return app(AdminResourceController::class)->store($recurso, $request);
-})->name("admin.{$recurso}.store");
-
+    // Consultar un registro
     Route::get("/admin/{$recurso}/{id}", function ($id) use ($recurso) {
         return app(AdminResourceController::class)->show($recurso, $id);
     })->whereNumber('id')->name("admin.{$recurso}.show");
 
+    // Eliminar un registro
+    Route::delete("/admin/{$recurso}/{id}", function ($id) use ($recurso) {
+        return app(AdminResourceController::class)->destroy($recurso, $id);
+    })->whereNumber('id')->name("admin.{$recurso}.destroy");
+
+    // Los pedidos solamente permiten consultar y eliminar
+    if ($recurso === 'pedidos') {
+        continue;
+    }
+
+    // Mostrar formulario de registro
+    Route::get("/admin/{$recurso}/crear", function () use ($recurso) {
+        return app(AdminResourceController::class)->create($recurso);
+    })->name("admin.{$recurso}.create");
+
+    // Registrar
+    Route::post("/admin/{$recurso}", function (Request $request) use ($recurso) {
+        return app(AdminResourceController::class)->store($recurso, $request);
+    })->name("admin.{$recurso}.store");
+
+    // Mostrar formulario de edición
     Route::get("/admin/{$recurso}/{id}/editar", function ($id) use ($recurso) {
         return app(AdminResourceController::class)->edit($recurso, $id);
     })->whereNumber('id')->name("admin.{$recurso}.edit");
 
+    // Actualización completa
     Route::put("/admin/{$recurso}/{id}", function (Request $request, $id) use ($recurso) {
         return app(AdminResourceController::class)->update($recurso, $request, $id);
     })->whereNumber('id')->name("admin.{$recurso}.update");
 
-    Route::delete("/admin/{$recurso}/{id}", function ($id) use ($recurso) {
-        return app(AdminResourceController::class)->destroy($recurso, $id);
-    })->whereNumber('id')->name("admin.{$recurso}.destroy");
+    // Actualización parcial
+    Route::patch("/admin/{$recurso}/{id}", function (Request $request, $id) use ($recurso) {
+        return app(AdminResourceController::class)->update($recurso, $request, $id);
+    })->whereNumber('id')->name("admin.{$recurso}.patch");
 }
 
 Route::view('/inicio','layouts/app');

@@ -54,10 +54,13 @@
 
         <form action="{{ $mode === 'create' ? route("admin.{$resource}.store") : route("admin.{$resource}.update", data_get($record, 'id')) }}" method="POST" enctype="multipart/form-data">
             @csrf
-            @if ($mode === 'edit')
-                @method('PUT')
-            @endif
-
+         @if ($mode === 'edit')
+    @if (request()->query('method') === 'PATCH')
+        @method('PATCH')
+    @else
+        @method('PUT')
+    @endif
+@endif
             <div class="row g-3">
                 @foreach ($fields as $field => $config)
                     @php

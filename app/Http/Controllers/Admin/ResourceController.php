@@ -24,6 +24,8 @@ class ResourceController extends Controller
         'entregas' => 'Entregas',
         'usuarios' => 'Usuarios',
         'proveedores' => 'Proveedores',
+        'clientes' => 'Clientes',
+        'pedidos' => 'Pedidos', 
     ];
 
     protected array $fieldDefinitions = [
@@ -117,6 +119,26 @@ class ResourceController extends Controller
             'imagen' => ['label' => 'Imagen', 'type' => 'file', 'required' => false],
             'estado' => ['label' => 'Estado', 'type' => 'select', 'required' => true, 'options' => [1 => 'Activo', 0 => 'Inactivo']],
         ],
+        'clientes' => [
+    'nombres' => ['label' => 'Nombres', 'type' => 'text', 'required' => true],
+    'apellidos' => ['label' => 'Apellidos', 'type' => 'text', 'required' => true],
+    'correo' => ['label' => 'Correo', 'type' => 'email', 'required' => true],
+    'contraseña' => ['label' => 'Contraseña', 'type' => 'password', 'required' => true],
+    'telefono' => ['label' => 'Teléfono', 'type' => 'text', 'required' => true],
+    'imagen' => ['label' => 'Imagen', 'type' => 'file', 'required' => false],
+    'estado' => ['label' => 'Estado', 'type' => 'text', 'required' => true],
+],
+
+'pedidos' => [
+    'cliente_id' => ['label' => 'Cliente', 'type' => 'select', 'required' => true, 'relationship' => 'clientes'],
+    'metodo_pago_id' => ['label' => 'Método de pago', 'type' => 'select', 'required' => true, 'relationship' => 'metodos-pago'],
+    'fecha' => ['label' => 'Fecha', 'type' => 'date', 'required' => true],
+    'iva' => ['label' => 'IVA', 'type' => 'number', 'required' => true],
+    'descuento' => ['label' => 'Descuento', 'type' => 'number', 'required' => true],
+    'total' => ['label' => 'Total', 'type' => 'number', 'required' => true],
+    'imagen' => ['label' => 'Imagen', 'type' => 'file', 'required' => false],
+    'estado' => ['label' => 'Estado', 'type' => 'text', 'required' => true],
+],
     ];
 
     public function __construct(ApiAdminService $api)
@@ -153,7 +175,12 @@ class ResourceController extends Controller
         if ($redirect = $this->ensureAuthenticated()) {
             return $redirect;
         }
-
+            if ($resource === 'pedidos') {
+        return redirect()
+            ->route('admin.pedidos.index')
+            ->with('error', 'Los pedidos solamente permiten consulta y eliminación.');
+    }
+          
         return view('admin.recursos.form', [
             'resource' => $resource,
             'label' => $this->label($resource),
@@ -162,12 +189,18 @@ class ResourceController extends Controller
             'related' => $this->relatedOptions($resource),
             'record' => [],
         ]);
+        
     }
 
    public function store(string $resource, Request $request)
 {
     if ($redirect = $this->ensureAuthenticated()) {
         return $redirect;
+    }
+        if ($resource === 'pedidos') {
+        return redirect()
+            ->route('admin.pedidos.index')
+            ->with('error', 'Los pedidos solamente permiten consulta y eliminación.');
     }
 
    if ($resource === 'entregas' && $request->filled('hora')) {
@@ -232,6 +265,11 @@ class ResourceController extends Controller
         if ($redirect = $this->ensureAuthenticated()) {
             return $redirect;
         }
+            if ($resource === 'pedidos') {
+        return redirect()
+            ->route('admin.pedidos.index')
+            ->with('error', 'Los pedidos solamente permiten consulta y eliminación.');
+    }
 
         $respuesta = $this->api->get($resource, $id);
 
@@ -258,6 +296,11 @@ class ResourceController extends Controller
         if ($redirect = $this->ensureAuthenticated()) {
             return $redirect;
         }
+            if ($resource === 'pedidos') {
+        return redirect()
+            ->route('admin.pedidos.index')
+            ->with('error', 'Los pedidos solamente permiten consulta y eliminación.');
+    }
         if ($resource === 'entregas' && $request->filled('hora')) {
     $hora = $request->input('hora');
 
@@ -273,7 +316,9 @@ class ResourceController extends Controller
         if ($resource === 'administradores' && empty($datos['contraseña'])) {
             unset($datos['contraseña']);
         }
-        $respuesta = $this->sendRequest($resource, $request, $datos, 'put', $id);
+     $method = $request->isMethod('patch') ? 'patch' : 'put';
+
+$respuesta = $this->sendRequest($resource, $request, $datos, $method, $id);
 
         if ($this->isUnauthorized($respuesta)) {
             return $this->logoutAndRedirect();
@@ -346,7 +391,10 @@ class ResourceController extends Controller
 
     private function relatedOptions(string $resource): array
     {
-        $map = [
+        $map = ['pedidos' => [
+    'clientes' => 'clientes',
+    'metodos-pago' => 'metodos-pago',
+],
             'administradores' => ['roles' => 'roles'],
             'direcciones' => ['clientes' => 'clientes'],
             'productos-pedido' => ['pedidos' => 'pedidos', 'productos' => 'productos'],
@@ -364,49 +412,51 @@ class ResourceController extends Controller
         return $result;
     }
 
-    private function indexFields(string $resource): array
-    {
-        return match ($resource) {
-            'roles' => ['id', 'nombre', 'estado'],
-            'administradores' => ['id', 'nombres', 'apellidos', 'correo', 'usuario', 'rol_id'],
-            'categorias' => ['id', 'nombre', 'estado'],
-            'presentaciones' => ['id', 'nombre', 'descripcion', 'estado'],
-            'marcas' => ['id', 'nombre', 'estado'],
-            'direcciones' => ['id', 'cliente_id', 'ciudad', 'colonia', 'estado'],
-            'metodos-pago' => ['id', 'nombre', 'descripcion', 'estado'],
-            'productos-pedido' => ['id', 'pedido_id', 'producto_id', 'cantidad', 'precio'],
-            'repartidores' => ['id', 'nombres', 'apellidos', 'telefono', 'licencia'],
-            'entregas' => ['id', 'pedido_id', 'repartidor_id', 'direccion_id', 'fecha'],
-            'usuarios' => ['id', 'name', 'email'],
-            'proveedores' => ['id', 'nombre', 'contacto', 'correo', 'telefono'],
-            default => ['id'],
-        };
-    }
+   private function indexFields(string $resource): array
+{
+    return match ($resource) {
+        'roles' => ['id', 'nombre', 'estado'],
+        'administradores' => ['id', 'nombres', 'apellidos', 'correo', 'usuario', 'rol_id'],
+        'categorias' => ['id', 'nombre', 'estado'],
+        'presentaciones' => ['id', 'nombre', 'descripcion', 'estado'],
+        'marcas' => ['id', 'nombre', 'estado'],
+        'direcciones' => ['id', 'cliente_id', 'ciudad', 'colonia', 'estado'],
+        'metodos-pago' => ['id', 'nombre', 'descripcion', 'estado'],
+        'productos-pedido' => ['id', 'pedido_id', 'producto_id', 'cantidad', 'precio'],
+        'repartidores' => ['id', 'nombres', 'apellidos', 'telefono', 'licencia'],
+        'entregas' => ['id', 'pedido_id', 'repartidor_id', 'direccion_id', 'fecha'],
+        'usuarios' => ['id', 'name', 'email'],
+        'proveedores' => ['id', 'nombre', 'contacto', 'correo', 'telefono'],
+        'clientes' => ['id', 'nombres', 'apellidos', 'correo', 'telefono', 'estado'],
+        'pedidos' => ['id', 'cliente_id', 'metodo_pago_id', 'fecha', 'iva', 'descuento', 'total', 'estado'],
+        default => ['id'],
+    };
+}
 
     private function sendRequest(string $resource, Request $request, array $datos, string $method, ?int $id = null)
-    {
-        $hasFiles = collect($datos)->contains(
-            fn ($value) => $value instanceof UploadedFile
-        );
+{
+    $hasFiles = collect($datos)->contains(
+        fn ($value) => $value instanceof UploadedFile
+    );
 
-        if ($hasFiles) {
-            if ($method === 'post') {
-                return $this->api->postConImagenes($resource, $datos);
-            }
-
-            if ($id !== null) {
-                return $this->api->putConImagenes($resource, $id, $datos);
-            }
-        }
-
-        if ($method === 'post') {
-            return $this->api->post($resource, $datos);
-        }
-
-        if ($id !== null) {
-            return $this->api->put($resource, $id, $datos);
-        }
-
-        return $this->api->post($resource, $datos);
+    if ($method === 'post') {
+        return $hasFiles
+            ? $this->api->postConImagenes($resource, $datos)
+            : $this->api->post($resource, $datos);
     }
+
+    if ($id !== null) {
+        if ($method === 'patch') {
+            return $hasFiles
+                ? $this->api->patchConImagenes($resource, $id, $datos)
+                : $this->api->patch($resource, $id, $datos);
+        }
+
+        return $hasFiles
+            ? $this->api->putConImagenes($resource, $id, $datos)
+            : $this->api->put($resource, $id, $datos);
+    }
+
+    return $this->api->post($resource, $datos);
+}
 }

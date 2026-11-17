@@ -42,6 +42,31 @@ class ProductoController extends Controller
         return view('admin.productos.index', compact('productos'));
     }
 
+    public function show($id)
+{
+    if (!session()->has('api_admin_token')) {
+        return redirect()->route('admin.login');
+    }
+
+    $respuesta = $this->api->get('productos', $id);
+
+    if ($respuesta->unauthorized()) {
+        session()->forget('api_admin_token');
+
+        return redirect()->route('admin.login');
+    }
+
+    if ($respuesta->failed()) {
+        return redirect()
+            ->route('admin.productos.index')
+            ->with('error', 'No fue posible consultar el producto.');
+    }
+
+    $producto = $respuesta->json('data');
+
+    return view('admin.productos.show', compact('producto'));
+}
+
     public function create()
     {
         if (!session()->has('api_admin_token')) {
