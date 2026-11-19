@@ -78,7 +78,7 @@ Graba a **1280 × 720 o más**. Duración sugerida **4 minutos y 40 segundos**.
 | 3:30–4:15 | Elimina un producto y muestra que el otro sigue presente. Pulsa **Vaciar carrito** y comprueba el contador en cero. | «Eliminar afecta solo el producto seleccionado. Vaciar borra únicamente los datos del carrito». |
 | 4:15–4:40 | Muestra las rutas del carrito y el estado vacío. | «Las rutas del carrito viven en el cliente. La API solo se consulta para obtener los productos». |
 
-## Operaciones que se muestran en el panel
+## Área administrativa
 
 | Acción en el cliente | Solicitud a la API |
 | --- | --- |
@@ -92,7 +92,7 @@ Graba a **1280 × 720 o más**. Duración sugerida **4 minutos y 40 segundos**.
 | Eliminar un registro o pedido | `DELETE` |
 | Cerrar sesión | `POST /api/logout` |
 
-En una edición con archivos de imagen, la solicitud de transporte usa `POST` multipart con `_method=PUT` para que PHP pueda leer los archivos. Para mostrar un `PUT` directo en la demostración, edita un campo de texto y conserva las imágenes existentes.
+En una edición con archivos de imagen, la solicitud de transporte usa `POST` multipart con `_method=PUT` para que PHP pueda leer los archivos.
 
 Las imágenes se editan en **Administración → Productos → Editar** del cliente en el puerto 8001. Carga un JPEG, PNG o WebP para cada campo, o introduce una URL pública directa a la imagen. El servidor de la API sube los archivos a Cloudinary y guarda las URLs HTTPS. En la instalación de Windows verificada, prepara archivos de menos de 2 MB cada uno. Después de guardar, confirma que las tres URLs devuelvan HTTP 200 y contenido de imagen.
 
@@ -105,31 +105,3 @@ Las imágenes se editan en **Administración → Productos → Editar** del clie
 - [Servicio HttpClient público](app/Services/PublicCatalogService.php) y [servicio HttpClient administrativo](app/Services/ApiAdminService.php).
 
 Desde el cliente, ejecuta `php artisan test` para verificar las páginas, el catálogo público y los métodos del panel.
-
-## Guion de video de la actividad 3.7
-
-Graba a **1280 × 720 o más**. El guion dura **4 minutos y 30 segundos**.
-
-| Tiempo | Qué mostrar |
-| --- | --- |
-| 0:00–0:45 | Identifica `cliente-laravel`, la API en 8000 y el cliente en 8001. Desde el cliente ejecuta `php artisan config:show database` y muestra la conexión nula y la lista vacía. |
-| 0:45–1:25 | Recorre Inicio, Nosotros, Contacto y Catálogo desde el menú. |
-| 1:25–2:30 | Abre el catálogo, muestra nombre, descripción y precio. Elige un producto activo con tres imágenes y muestra su existencia en el detalle. |
-| 2:30–3:45 | Abre [el JSON del catálogo](http://127.0.0.1:8000/api/catalogo/productos) y el endpoint de detalle del producto elegido. Muestra la llamada HTTP en `PublicCatalogService`. |
-| 3:45–4:30 | Vuelve al catálogo. Muestra el estado de imagen no disponible y abre un detalle inexistente para mostrar el 404. |
-
-En Classroom pega el enlace público del código actualizado y el enlace directo al video. Comprueba ambos en una ventana privada.
-
-## Guion de video de la actividad administrativa
-
-Graba a **1280 × 720 o más**, con un máximo de **5 minutos**. Usa una cuenta autorizada y datos destinados a la grabación para las operaciones de escritura.
-
-| Tiempo | Demostración |
-| --- | --- |
-| 0:00–0:35 | Muestra los puertos 8000 y 8001, la URL base de la API y `php artisan config:show database` desde el cliente. |
-| 0:35–1:10 | Navega al catálogo y abre un producto. Muestra el precio, la existencia y las tres imágenes. Abre el endpoint público de la API y enseña el `get()` de `PublicCatalogService`. |
-| 1:10–1:50 | Intenta acceder al panel como visitante, inicia sesión y muestra la confirmación de emisión del token. Enseña `withToken()` y la validación con `/api/me` en el código. Mantén oculto el valor del token. |
-| 1:50–4:15 | Lista, crea, consulta, edita y elimina un registro de cada módulo. Usa para estas operaciones solo los registros destinados a la grabación. Demuestra `PATCH` cambiando el estado de un producto y muestra el listado, detalle y eliminación de un pedido. |
-| 4:15–4:50 | Cierra sesión e intenta acceder de nuevo a una página administrativa. Resume los cinco métodos y muestra los archivos de entrega. |
-
-En Classroom pega directamente el enlace público del repositorio o carpeta con esta versión y el enlace público del video. Para la actividad administrativa, agrega enlaces directos a los controladores y al archivo de rutas si se solicitan por separado. Comprueba que ambos enlaces se puedan abrir en una ventana privada.
