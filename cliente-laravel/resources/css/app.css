@@ -1,0 +1,417 @@
+@import 'bootstrap/dist/css/bootstrap.min.css';
+
+:root {
+    --water-blue: #0b4f8a;
+    --water-blue-deep: #083b66;
+    --water-sky: #e8f6fc;
+    --water-aqua: #55b9d8;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    background-color: #fff;
+    color: #23384d;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.6;
+}
+
+.skip-link {
+    position: absolute;
+    z-index: 1100;
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.65rem 1rem;
+    border-radius: 0.35rem;
+    background-color: #fff;
+    color: var(--water-blue-deep);
+}
+
+.site-navbar {
+    background: linear-gradient(110deg, var(--water-blue-deep), var(--water-blue));
+    box-shadow: 0 0.2rem 0.8rem rgb(8 59 102 / 14%);
+}
+
+.site-navbar .navbar-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    font-weight: 700;
+    font-size: clamp(0.96rem, 3vw, 1.2rem);
+    letter-spacing: 0.01em;
+}
+
+.brand-mark {
+    width: 0.95rem;
+    aspect-ratio: 1;
+    flex: none;
+    transform: rotate(45deg);
+    border-radius: 0 50% 50% 50%;
+    background-color: #8ee2f1;
+}
+
+.site-navbar .nav-link {
+    margin: 0 0.15rem;
+    padding-right: 0.8rem;
+    padding-left: 0.8rem;
+    border-radius: 0.35rem;
+    color: rgb(255 255 255 / 84%);
+    font-weight: 500;
+    transition: background-color 160ms ease, color 160ms ease;
+}
+
+.site-navbar .nav-link:hover,
+.site-navbar .nav-link:focus-visible {
+    background-color: rgb(255 255 255 / 12%);
+    color: #fff;
+}
+
+.site-navbar .nav-link.active {
+    background-color: rgb(255 255 255 / 16%);
+    color: #fff;
+    box-shadow: inset 0 -2px 0 var(--water-aqua);
+}
+
+.site-navbar .navbar-toggler {
+    border-color: rgb(255 255 255 / 45%);
+}
+
+.site-main {
+    min-height: 55vh;
+}
+
+.site-footer {
+    border-top: 1px solid #d6edf6;
+    background-color: var(--water-sky);
+    color: var(--water-blue-deep);
+}
+
+.text-water-deep {
+    color: var(--water-blue-deep);
+}
+
+.btn-water {
+    border-color: var(--water-blue);
+    background-color: var(--water-blue);
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn-water:hover,
+.btn-water:focus-visible {
+    border-color: var(--water-blue-deep);
+    background-color: var(--water-blue-deep);
+    color: #fff;
+}
+
+.btn-outline-water {
+    border-color: var(--water-blue);
+    color: var(--water-blue);
+}
+
+.btn-outline-water:hover,
+.btn-outline-water:focus-visible {
+    background-color: var(--water-blue);
+    color: #fff;
+}
+
+.home-hero,
+.page-heading {
+    background: linear-gradient(125deg, #f5fbfe, var(--water-sky));
+}
+
+.home-hero {
+    overflow: hidden;
+    position: relative;
+}
+
+.py-lg-6 {
+    padding-top: 6rem;
+    padding-bottom: 6rem;
+}
+
+.content-panel,
+.contact-panel {
+    border: 1px solid #d6edf6;
+    border-radius: 1rem;
+    background-color: #fff;
+    box-shadow: 0 1rem 2.5rem rgb(8 59 102 / 8%);
+}
+
+.home-illustration {
+    position: relative;
+    display: grid;
+    place-items: center;
+    min-height: clamp(13rem, 25vw, 22rem);
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 75%);
+    border-radius: 1.5rem;
+    background: radial-gradient(ellipse at 28% 5%, #e5fbff, transparent 60%),
+        linear-gradient(135deg, #b9eaf3 10%, #67b6d2 100%);
+}
+
+.home-illustration::before,
+.home-illustration::after {
+    position: absolute;
+    right: -10%;
+    bottom: -35%;
+    left: -10%;
+    height: 65%;
+    border-radius: 45% 55% 0 0;
+    background-color: rgb(246 253 255 / 28%);
+    content: '';
+    transform: rotate(-12deg);
+}
+
+.home-illustration::after {
+    transform: rotate(10deg);
+    bottom: -42%;
+}
+
+.water-drop-art {
+    width: clamp(6rem, 14vw, 10rem);
+    aspect-ratio: 1;
+    transform: rotate(45deg);
+    border-radius: 0 50% 50% 50%;
+    background: radial-gradient(circle at 30% 30%, #abf3ff, #45b3dc 52%, #0c6b9a 95%);
+    box-shadow: inset 4px 5px 12px rgb(255 255 255 / 58%), 1rem 1rem 1.8rem rgb(8 59 102 / 19%);
+}
+
+.content-panel {
+    padding: clamp(1.5rem, 5vw, 3rem);
+}
+
+.contact-panel {
+    max-width: 42rem;
+    padding: clamp(1.5rem, 5vw, 3rem);
+}
+
+.product-card {
+    overflow: hidden;
+    border: 1px solid #dfebf1;
+    border-radius: 0.85rem;
+    background-color: #fff;
+    box-shadow: 0 0.5rem 1.5rem rgb(8 59 102 / 6%);
+    transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.product-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 0.85rem 2rem rgb(8 59 102 / 12%);
+}
+
+.product-card-image {
+    display: grid;
+    height: 13rem;
+    place-items: center;
+    overflow: hidden;
+    background: linear-gradient(145deg, #f4fbfe, var(--water-sky));
+    color: #557184;
+    text-decoration: none;
+}
+
+.product-card-image img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0.75rem;
+    object-fit: contain;
+}
+
+.image-placeholder {
+    padding: 1rem;
+    font-size: 0.9rem;
+}
+
+.product-card-body {
+    display: flex;
+    min-height: 14rem;
+    flex-direction: column;
+    padding: 1.2rem;
+}
+
+.product-availability {
+    align-self: flex-start;
+    padding: 0.25rem 0.6rem;
+    border-radius: 99rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.product-availability.is-available {
+    background-color: #e6f6ed;
+    color: #216b41;
+}
+
+.product-availability.is-unavailable {
+    background-color: #f1f3f5;
+    color: #5b6770;
+}
+
+.product-title-link {
+    color: var(--water-blue-deep);
+    text-decoration: none;
+}
+
+.product-title-link:hover {
+    color: var(--water-blue);
+    text-decoration: underline;
+}
+
+.product-description {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.92rem;
+}
+
+.product-price {
+    color: var(--water-blue-deep);
+    font-size: 1.15rem;
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.product-price small,
+.product-detail-price small {
+    font-size: 0.875rem;
+}
+
+.back-link {
+    color: var(--water-blue);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.back-link:hover {
+    color: var(--water-blue-deep);
+    text-decoration: underline;
+}
+
+.product-detail {
+    overflow: hidden;
+    border: 1px solid #dfebf1;
+    border-radius: 1rem;
+    background-color: #fff;
+    box-shadow: 0 0.8rem 2rem rgb(8 59 102 / 7%);
+}
+
+.product-gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    padding: clamp(1rem, 4vw, 2rem);
+    background-color: #f3f9fc;
+}
+
+.product-gallery-image {
+    display: grid;
+    aspect-ratio: 4 / 3;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid #dfebf1;
+    border-radius: 0.75rem;
+    background-color: #fff;
+}
+
+.product-gallery-main {
+    grid-column: 1 / -1;
+}
+
+.product-gallery-image a {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+.product-gallery-image img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    padding: 0.5rem;
+    object-fit: contain;
+}
+
+.product-gallery-placeholder {
+    padding: 0.75rem;
+    color: #557184;
+    text-align: center;
+}
+
+.product-detail-content {
+    padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+.product-detail-price {
+    color: var(--water-blue);
+    font-size: 1.75rem;
+    font-weight: 750;
+}
+
+.product-detail-description {
+    color: #526678;
+    white-space: pre-line;
+}
+
+.product-facts {
+    border-top: 1px solid #e4edf2;
+}
+
+.product-facts > div {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid #e4edf2;
+}
+
+.product-facts dt {
+    color: #526678;
+    font-weight: 600;
+}
+
+.product-facts dd {
+    margin-bottom: 0;
+    color: var(--water-blue-deep);
+    text-align: right;
+}
+
+.empty-state {
+    padding: clamp(2rem, 6vw, 4rem);
+    border: 1px solid #d6edf6;
+    border-radius: 1rem;
+    background: linear-gradient(145deg, #fff, var(--water-sky));
+}
+
+@media (max-width: 991.98px) {
+    .site-navbar .nav-link {
+        margin: 0.15rem 0;
+    }
+
+    .site-navbar .nav-link.active {
+        box-shadow: inset 3px 0 0 var(--water-aqua);
+    }
+
+    .py-lg-6 {
+        padding-top: 3.5rem;
+        padding-bottom: 3.5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+    }
+}
