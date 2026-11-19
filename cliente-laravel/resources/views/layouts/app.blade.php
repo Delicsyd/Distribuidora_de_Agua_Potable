@@ -18,6 +18,14 @@
                     <span class="brand-mark" aria-hidden="true"></span>
                     <span>Distribuidora de Agua Potable</span>
                 </a>
+                <a @class(['nav-link d-inline-flex align-items-center gap-2 order-lg-1 flex-shrink-0', 'active' => request()->routeIs('cart.*')])
+                    href="{{ route('cart.index') }}" @if (request()->routeIs('cart.index')) aria-current="page" @endif>
+                    <span aria-hidden="true">&#128722;</span>
+                    <span class="d-none d-lg-inline">Carrito</span>
+                    <span class="visually-hidden d-lg-none">Carrito</span>
+                    <span class="badge rounded-pill text-bg-light" data-cart-count>{{ array_sum(session('cart', [])) }}</span>
+                    <span class="visually-hidden">unidades</span>
+                </a>
                 <button
                     class="navbar-toggler"
                     type="button"

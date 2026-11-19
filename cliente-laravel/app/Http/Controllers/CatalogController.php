@@ -15,10 +15,7 @@ class CatalogController extends Controller
     public function index(PublicCatalogService $catalog): View|Response
     {
         try {
-            $products = array_map(
-                fn (array $product): array => $this->withImageUrls($product),
-                $catalog->products()
-            );
+            $products = $catalog->products();
         } catch (ConnectionException $exception) {
             return $this->catalogError($exception, 'No fue posible conectar con el catálogo.', 503);
         } catch (RequestException|UnexpectedValueException $exception) {
@@ -42,37 +39,7 @@ class CatalogController extends Controller
             return response()->view('catalog.not-found', [], 404);
         }
 
-        return view('catalog.show', [
-            'product' => $this->withImageUrls($product),
-        ]);
-    }
-
-    private function withImageUrls(array $product): array
-    {
-        $product['image_urls'] = [
-            'principal' => $this->safeImageUrl($product['imagen'] ?? null),
-            'secundaria' => $this->safeImageUrl($product['imagen_secundaria'] ?? null),
-            'terciaria' => $this->safeImageUrl($product['imagen_terciaria'] ?? null),
-        ];
-
-        return $product;
-    }
-
-    private function safeImageUrl(mixed $url): ?string
-    {
-        if (! is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
-            return null;
-        }
-
-        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
-        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-
-        // Legacy sample URLs on example.com do not contain product images.
-        if ($host === 'example.com' || ! in_array($scheme, ['http', 'https'], true)) {
-            return null;
-        }
-
-        return $url;
+        return view('catalog.show', compact('product'));
     }
 
     private function catalogError(

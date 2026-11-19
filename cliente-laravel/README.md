@@ -1,6 +1,6 @@
 # Distribuidora de Agua Potable
 
-Cliente Laravel 12 para las actividades de catálogo público y administración. El cliente usa Bootstrap y Laravel HttpClient. Las páginas públicas y las del panel comparten el encabezado, el menú y el pie de página.
+Cliente Laravel 12 para las actividades de catálogo público, carrito de compras y administración. El cliente usa Bootstrap y Laravel HttpClient. Las páginas públicas y las del panel comparten el encabezado, el menú y el pie de página.
 
 ## Ejecutar en Windows
 
@@ -44,6 +44,39 @@ Inicio, Nosotros, Catálogo, Detalle y Contacto comparten un layout Bootstrap. E
 - `GET /api/catalogo/productos/{id}` devuelve el producto activo solicitado en `data` o responde 404.
 - El servicio espera hasta 3 segundos para conectar y hasta 8 segundos en total. El cliente muestra un aviso si la API no responde o entrega una respuesta inválida.
 - Si no se configuró un correo autorizado en `CONTACT_EMAIL`, Contacto muestra una sección informativa.
+
+## Carrito de compras
+
+Abre el [catálogo](http://127.0.0.1:8001/catalogo), entra a un producto con existencia, selecciona una cantidad y pulsa **Agregar al carrito**. En el [carrito](http://127.0.0.1:8001/carrito), cambia cantidades, elimina un renglón o pulsa **Vaciar carrito**. El encabezado muestra el total de unidades de la sesión actual.
+
+El cliente guarda únicamente los IDs y cantidades en la sesión en archivos. Al mostrar el carrito, recupera el catálogo activo de la API y busca ahí los productos guardados. Para agregar o cambiar cantidades, consulta el detalle actual y valida existencias. Usa el campo `precio` devuelto por la API para el precio unitario y calcula los importes en centavos de MXN. Si un producto ya no está disponible o la API falla, el carrito conserva las cantidades, permite eliminar registros y evita presentar un total incompleto como definitivo.
+
+| Método | Ruta web del cliente | Nombre |
+| --- | --- | --- |
+| GET | `/carrito` | `cart.index` |
+| POST | `/carrito/productos/{id}` | `cart.store` |
+| PATCH | `/carrito/productos/{id}` | `cart.update` |
+| DELETE | `/carrito/productos/{id}` | `cart.remove` |
+| POST | `/carrito/vaciar` | `cart.clear` |
+
+El carrito utiliza los GET existentes `/api/catalogo/productos` y `/api/catalogo/productos/{id}`. Las operaciones de escritura afectan solo la sesión del visitante. El carrito funciona sin base de datos, registro de pedidos ni integración de pagos.
+
+Para verificarlo localmente, desde `cliente-laravel` ejecuta `php artisan test --do-not-cache-result`. Las pruebas del carrito usan respuestas HTTP simuladas e incluyen cantidades, existencias, precios actualizados, fallos de la API y conservación de la sesión.
+
+La verificación inicial aprobó 18 pruebas del cliente, incluidas 6 del carrito, sin fallos.
+
+### Guion de demostración del carrito
+
+Graba a **1280 × 720 o más**. Duración sugerida **4 minutos y 40 segundos**.
+
+| Tiempo | Paso en pantalla | Qué decir |
+| --- | --- | --- |
+| 0:00–0:45 | Abre el cliente en 8001 y la API en 8000. Desde la terminal del cliente, ejecuta `php artisan config:show database`. | «El sitio se ejecuta en 8001 y la API en 8000. El cliente no tiene conexiones configuradas a una base de datos». |
+| 0:45–1:35 | Abre Catálogo, entra al detalle de un producto con stock y muestra los dos GET de la API y `PublicCatalogService`. | «Laravel HttpClient consulta la lista y el detalle. Precio y existencia vienen de la API». |
+| 1:35–2:30 | Selecciona una cantidad, pulsa **Agregar al carrito** y muestra el icono, el contador y el renglón del producto. Regresa al catálogo y agrega otro. | «El icono cuenta unidades. El carrito muestra el precio unitario y el subtotal de cada producto». |
+| 2:30–3:30 | Cambia una cantidad, guarda, compara el total y recarga. | «El cliente comprueba la existencia actual. La sesión conserva los IDs y cantidades al recargar». |
+| 3:30–4:15 | Elimina un producto y muestra que el otro sigue presente. Pulsa **Vaciar carrito** y comprueba el contador en cero. | «Eliminar afecta solo el producto seleccionado. Vaciar borra únicamente los datos del carrito». |
+| 4:15–4:40 | Muestra las rutas del carrito y el estado vacío. | «Las rutas del carrito viven en el cliente. La API solo se consulta para obtener los productos». |
 
 ## Operaciones que se muestran en el panel
 

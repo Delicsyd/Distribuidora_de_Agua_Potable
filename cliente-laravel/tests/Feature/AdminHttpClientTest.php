@@ -83,7 +83,14 @@ class AdminHttpClientTest extends TestCase
                 return Http::response(['administrador' => ['id' => 5]]);
             }
 
-            $record = ['id' => 12, 'nombre' => 'Registro de prueba', 'estado' => true];
+            $record = [
+                'id' => 12,
+                'nombre' => 'Registro de prueba',
+                'estado' => true,
+                'imagen' => 'https://images.example.test/agua.png',
+                'imagen_secundaria' => 'https://images.example.test/agua-2.png',
+                'imagen_terciaria' => 'https://images.example.test/agua-3.png',
+            ];
 
             return match ($request->method()) {
                 'GET' => Http::response([
@@ -114,6 +121,11 @@ class AdminHttpClientTest extends TestCase
         }
 
         $this->patch('/admin/productos/12', ['estado' => '0'])->assertRedirect('/admin/productos');
+        $this->get('/admin/productos/12')
+            ->assertOk()
+            ->assertSee('src="https://images.example.test/agua.png"', false)
+            ->assertSee('src="https://images.example.test/agua-2.png"', false)
+            ->assertSee('src="https://images.example.test/agua-3.png"', false);
 
         $this->get('/admin/pedidos/crear')->assertNotFound();
         $this->post('/admin/pedidos')->assertMethodNotAllowed();

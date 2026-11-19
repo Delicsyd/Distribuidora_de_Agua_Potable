@@ -65,7 +65,30 @@ class PublicCatalogService
             throw new UnexpectedValueException('La respuesta del catálogo contiene un producto inválido.');
         }
 
+        $product['image_urls'] = [
+            'principal' => $this->safeImageUrl($product['imagen'] ?? null),
+            'secundaria' => $this->safeImageUrl($product['imagen_secundaria'] ?? null),
+            'terciaria' => $this->safeImageUrl($product['imagen_terciaria'] ?? null),
+        ];
+
         return $product;
+    }
+
+    private function safeImageUrl(mixed $url): ?string
+    {
+        if (! is_string($url) || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        // Legacy sample URLs on example.com do not contain product images.
+        if ($host === 'example.com' || ! in_array($scheme, ['http', 'https'], true)) {
+            return null;
+        }
+
+        return $url;
     }
 
     private function get(string $path): Response

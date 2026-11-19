@@ -45,6 +45,8 @@ class PublicCatalogTest extends TestCase
                 'precio' => '35.00',
                 'existencia' => 4,
                 'imagen' => 'https://images.example.test/agua.png',
+                'imagen_secundaria' => 'https://images.example.test/agua-2.png',
+                'imagen_terciaria' => 'https://images.example.test/agua-3.png',
                 'estado' => true,
             ]]]),
         ]);
@@ -57,7 +59,9 @@ class PublicCatalogTest extends TestCase
             ->assertSee('$35.00')
             ->assertSee('Disponible')
             ->assertSee(route('catalog.show', 12))
-            ->assertSee('https://images.example.test/agua.png');
+            ->assertSee('src="https://images.example.test/agua.png"', false)
+            ->assertSee('src="https://images.example.test/agua-2.png"', false)
+            ->assertSee('src="https://images.example.test/agua-3.png"', false);
 
         Http::assertSent(fn (ClientRequest $request) =>
             $request->method() === 'GET'

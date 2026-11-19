@@ -21,11 +21,16 @@
                 @foreach ($products as $product)
                     <div class="col-sm-6 col-lg-4 col-xl-3">
                         <article class="product-card h-100">
-                            <a class="product-card-image" data-product-media href="{{ route('catalog.show', $product['id']) }}" aria-label="Ver {{ $product['nombre'] }}">
-                                @if ($image = $product['image_urls']['principal'])
-                                    <img data-product-image src="{{ $image }}" alt="{{ $product['nombre'] }}" loading="lazy">
-                                @endif
-                                <span @class(['image-placeholder', 'd-none' => $image]) data-product-image-fallback>Imagen no disponible</span>
+                            <a class="product-card-gallery" href="{{ route('catalog.show', $product['id']) }}" aria-label="Ver {{ $product['nombre'] }}">
+                                @foreach (['principal' => 'Imagen principal', 'secundaria' => 'Imagen secundaria', 'terciaria' => 'Imagen terciaria'] as $position => $label)
+                                    @php($image = $product['image_urls'][$position])
+                                    <div @class(['product-card-image', 'product-card-image-main' => $loop->first]) data-product-media>
+                                        @if ($image)
+                                            <img data-product-image src="{{ $image }}" alt="{{ $label }} de {{ $product['nombre'] }}" loading="lazy">
+                                        @endif
+                                        <span @class(['image-placeholder', 'd-none' => $image]) data-product-image-fallback>Imagen no disponible</span>
+                                    </div>
+                                @endforeach
                             </a>
                             <div class="product-card-body">
                                 <span class="product-availability {{ (int) $product['existencia'] > 0 ? 'is-available' : 'is-unavailable' }}">

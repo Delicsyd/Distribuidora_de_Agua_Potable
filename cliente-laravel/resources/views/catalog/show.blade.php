@@ -38,6 +38,24 @@
                                 <dd>{{ number_format((int) $product['existencia']) }} {{ (int) $product['existencia'] === 1 ? 'unidad' : 'unidades' }}</dd>
                             </div>
                         </dl>
+                        @if ($errors->any())
+                            <div class="alert alert-danger mt-3" role="alert">
+                                {{ $errors->first() }}
+                            </div>
+                        @endif
+                        @if ((int) $product['existencia'] > 0)
+                            <form class="d-flex flex-wrap align-items-end gap-3 mt-4" method="POST" action="{{ route('cart.store', $product['id']) }}">
+                                @csrf
+                                <div>
+                                    <label class="form-label" for="cart-quantity">Cantidad</label>
+                                    <input class="form-control cart-quantity" id="cart-quantity" name="quantity" type="number" value="1"
+                                        min="1" max="{{ (int) $product['existencia'] }}" step="1" required>
+                                </div>
+                                <button class="btn btn-water" type="submit">Agregar al carrito</button>
+                            </form>
+                        @else
+                            <button class="btn btn-water mt-4" type="button" disabled>Agregar al carrito</button>
+                        @endif
                     </div>
                 </div>
             </div>

@@ -18,7 +18,7 @@
                         @continue($config[1] === 'password')
                         <dt class="col-sm-4 col-lg-3">{{ $config[0] }}</dt>
                         <dd class="col-sm-8 col-lg-9 mb-3">
-                            @include('admin.recursos.value', ['value' => $record[$field] ?? null])
+                            @include('admin.recursos.value', ['value' => $record[$field] ?? null, 'previewImage' => true])
                         </dd>
                     @endforeach
                 </dl>
