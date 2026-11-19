@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+
+class ApiCustomerService
+{
+    public function register(array $data): Response
+    {
+        return $this->send('POST', 'registro', data: $data);
+    }
+
+    public function login(array $data): Response
+    {
+        return $this->send('POST', 'login', data: $data);
+    }
+
+    public function profile(string $token): Response
+    {
+        return $this->send('GET', 'perfil', $token);
+    }
+
+    public function updateProfile(string $token, array $data): Response
+    {
+        return $this->send('PATCH', 'perfil', $token, $data);
+    }
+
+    public function updateImage(string $token, UploadedFile $image): Response
+    {
+        return $this->send('POST', 'perfil/imagen', $token, image: $image);
+    }
+
+    public function updatePassword(string $token, array $data): Response
+    {
+        return $this->send('PUT', 'perfil/contrasena', $token, $data);
+    }
+
+    public function logout(string $token): Response
+    {
+        return $this->send('POST', 'logout', $token);
+    }
+
+    private function send(
+        string $method,
+        string $path,
+        ?string $token = null,
+        array $data = [],
+        ?UploadedFile $image = null,
+    ): Response {
+        $baseUrl = config('services.api.customer_base_url') ?: config('services.api.base_url');
+        $client = Http::acceptJson()
+            ->baseUrl(rtrim((string) $baseUrl, '/').'/clientes')
+            ->withoutRedirecting()
+            ->connectTimeout(3)
+            ->timeout($image === null ? 10 : 30);
+
+        if ($token !== null) {
+            $client->withToken($token);
+        }
+
+        try {
+            if ($image !== null) {
+                return $client->attach('imagen', $image->get(), $image->getClientOriginalName())->post($path);
+            }
+
+            return $client->send($method, $path, $data === [] ? [] : ['json' => $data]);
+        } catch (ConnectionException) {
+            return new Response(Http::psr7Response([], 503));
+        }
+    }
+}

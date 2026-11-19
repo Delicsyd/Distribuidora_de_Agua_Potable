@@ -2,14 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\Categoria;
-use App\Models\Marca;
-use App\Models\Presentacion;
-use App\Models\Producto;
-use App\Services\CloudinaryImageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\UploadedFile;
-use Mockery\MockInterface;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CloudinaryUploadTest extends TestCase
@@ -20,59 +16,73 @@ class CloudinaryUploadTest extends TestCase
     {
         parent::setUp();
 
-        Categoria::create(['nombre' => 'Agua purificada', 'estado' => true]);
-        Presentacion::create(['nombre' => 'Garrafón de 20 litros', 'estado' => true]);
-        Marca::create(['nombre' => 'Manantial', 'estado' => true]);
+        $this->authenticateWebAdministrator();
     }
 
-    public function test_product_and_customer_catalog_pages_open(): void
+    public function test_product_and_customer_pages_use_the_api_backed_panel(): void
     {
-        $this->get('/productos')->assertOk();
-        $this->get('/clientes')->assertOk();
+        Http::fake(['*' => Http::response(['data' => []])]);
+
+        $this->withSession(['api_admin_token' => 'panel-token'])
+            ->get('/admin/productos')
+            ->assertOk();
+        $this->get('/admin/clientes')
+            ->assertOk();
+
+        Http::assertSent(fn (ClientRequest $request) =>
+            str_ends_with($request->url(), '/productos')
+            && $request->hasHeader('Authorization', 'Bearer panel-token')
+        );
+        Http::assertSent(fn (ClientRequest $request) =>
+            str_ends_with($request->url(), '/clientes')
+            && $request->hasHeader('Authorization', 'Bearer panel-token')
+        );
     }
 
-    public function test_product_image_is_sent_to_cloudinary_and_its_url_is_shown(): void
+    public function test_product_image_is_sent_as_multipart_through_the_protected_api(): void
     {
-        $url = 'https://res.cloudinary.com/example/image/upload/producto.png';
+        $imageUrl = 'https://res.cloudinary.com/example/image/upload/producto.png';
+        Http::fake(function (ClientRequest $request) use ($imageUrl) {
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/productos')) {
+                return Http::response(['data' => ['id' => 17]], 201);
+            }
 
-        $this->mock(CloudinaryImageService::class, function (MockInterface $mock) use ($url) {
-            $mock->shouldReceive('subir')
-                ->once()
-                ->with(\Mockery::type(UploadedFile::class), 'distribuidora/productos')
-                ->andReturn($url);
+            return Http::response(['data' => [[
+                'id' => 17,
+                'nombre' => 'Garrafón de agua',
+                'imagen' => $imageUrl,
+                'precio' => 100,
+                'existencia' => 5,
+                'estado' => true,
+            ]]]);
         });
 
-        $imagen = UploadedFile::fake()->createWithContent(
+        $image = UploadedFile::fake()->createWithContent(
             'producto.png',
             base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p6sAAAAASUVORK5CYII=')
         );
-        $categoria = Categoria::firstOrFail();
-        $presentacion = Presentacion::firstOrFail();
-        $marca = Marca::firstOrFail();
 
-        $respuesta = $this->from('/productos/crear')->post('/productos/guardar', [
-            'nombre' => 'Garrafón de agua',
-            'categoria_id' => $categoria->id,
-            'presentacion_id' => $presentacion->id,
-            'marca_id' => $marca->id,
-            'precio' => 100,
-            'existencia' => 5,
-            'descuento' => 0,
-            'estado' => '1',
-            'imagen' => $imagen,
-        ]);
+        $this->withSession(['api_admin_token' => 'product-upload-token'])
+            ->post('/admin/productos', [
+                'nombre' => 'Garrafón de agua',
+                'precio' => 100,
+                'imagen' => $image,
+            ])
+            ->assertRedirect(route('admin.productos.index'))
+            ->assertSessionHas('success', 'Producto registrado correctamente.');
 
-        $respuesta->assertRedirect('/productos/listar')
-            ->assertSessionHas('status', 'Producto registrado correctamente.');
+        $apiUrl = rtrim((string) config('services.api_admin.url'), '/');
+        Http::assertSent(fn (ClientRequest $request) =>
+            $request->url() === $apiUrl . '/productos'
+            && $request->method() === 'POST'
+            && $request->isMultipart()
+            && $request->hasHeader('Authorization', 'Bearer product-upload-token')
+            && str_contains($request->body(), 'name="imagen"')
+        );
 
-        $producto = Producto::firstOrFail();
-        $this->assertSame($url, $producto->imagen);
-
-        $this->get('/productos')
+        $this->get('/admin/productos')
             ->assertOk()
-            ->assertSee('Agua purificada')
-            ->assertSee('Garrafón de 20 litros')
-            ->assertSee('Manantial')
-            ->assertSee('src="'.$url.'"', false);
+            ->assertSee($imageUrl);
+        $this->assertDatabaseCount('productos', 0);
     }
 }

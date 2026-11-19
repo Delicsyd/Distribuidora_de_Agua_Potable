@@ -22,11 +22,7 @@ class PedidoController extends DemoCrudController
         'estado' => ['etiqueta' => 'Estado', 'tipo' => 'select'],
     ];
 
-    public function listar() { return $this->ver('listado', ['registros' => $this->registrosDePrueba()]); }
-    public function vistaFormulario() { return $this->ver('registro'); }
-    public function registrar(Request $request) { return $this->respuestaDemo('REGISTRADO'); }
-    public function vistaEdicion(Request $request) { return $this->ver('edicion', ['registro' => $this->registroDePrueba($request->id ?? 1)]); }
-    public function actualizar(Request $request) { return $this->respuestaDemo('ACTUALIZADO'); }
-    public function vistaMostrar(Request $request) { return $this->ver('mostrar', ['registro' => $this->registroDePrueba($request->id ?? 1)]); }
-    public function borrar(Request $request) { return $this->respuestaDemo('BORRADO'); }
+    public function listar() { return $this->listarRegistros(); }
+    public function vistaMostrar(Request $request) { return $this->mostrarRegistro($request); }
+    public function borrar(Request $request) { return $this->eliminarRegistro($request); }
 }

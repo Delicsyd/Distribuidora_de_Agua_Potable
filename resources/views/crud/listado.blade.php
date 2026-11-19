@@ -1,4 +1,4 @@
-@extends('plantilla.layout')
+@extends('layouts.admin')
 
 @section('titulo', 'Listado de '.$modulo)
 
@@ -20,7 +20,9 @@
             <p class="text-sm font-semibold uppercase tracking-widest text-cyan-600">{{ $modelo }}</p>
             <h1 class="mt-2 text-3xl font-bold text-slate-900 dark:text-white">Listado de {{ $modulo }}</h1>
         </div>
-        <a href="{{ url($ruta.'/crear') }}" class="rounded-lg bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400">Nuevo registro</a>
+        @if ($modulo !== 'pedidos')
+            <a href="{{ url($ruta.'/crear') }}" class="rounded-lg bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400">Nuevo registro</a>
+        @endif
     </div>
 
     <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -47,7 +49,7 @@
                                         <img src="{{ $registro[$nombre] }}" alt="{{ $campo['etiqueta'] }} de {{ $registro['nombre'] ?? $registro['nombres'] ?? 'registro' }}" class="h-12 w-12 rounded object-cover">
                                     @elseif ($campo['tipo'] === 'image')
                                         —
-                                    @elseif ($nombre === 'estado' && in_array($modulo, ['clientes', 'categorias', 'marcas', 'presentaciones', 'productos', 'roles'], true))
+                                    @elseif ($nombre === 'estado')
                                         {{ $registro[$nombre] ? 'Activo' : 'Inactivo' }}
                                     @else
                                         {{ $registro[$nombre] ?? '—' }}
@@ -58,7 +60,9 @@
                         <td class="px-5 py-4">
                             <div class="flex flex-wrap gap-3">
                                 <a class="text-cyan-700 hover:underline dark:text-cyan-300" href="{{ url($ruta.'/mostrar/'.$registro['id']) }}">Mostrar</a>
-                                <a class="text-cyan-700 hover:underline dark:text-cyan-300" href="{{ url($ruta.'/editar/'.$registro['id']) }}">Editar</a>
+                                @if ($modulo !== 'pedidos')
+                                    <a class="text-cyan-700 hover:underline dark:text-cyan-300" href="{{ url($ruta.'/editar/'.$registro['id']) }}">Editar</a>
+                                @endif
                                 <form action="{{ url($ruta.'/borrar/'.$registro['id']) }}" method="POST" onsubmit="return confirm('¿Eliminar este registro?')">
                                     @csrf
                                     @method('DELETE')

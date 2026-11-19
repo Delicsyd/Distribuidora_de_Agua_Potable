@@ -4,11 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Administrador;
+use App\Services\AdminAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
+    public function __construct(private AdminAccessService $adminAccess)
+    {
+    }
+
     public function login(Request $request)
     {
         $request->validate([
@@ -23,19 +28,25 @@ class AuthController extends Controller
             'password' => $request->contraseña,
         ];
 
-        if (!$guard->validate($credenciales)) {
+        if (! $guard->validate($credenciales)) {
             return response()->json([
-                'message' => 'Usuario o contraseña incorrectos.'
+                'message' => 'Usuario o contraseña incorrectos.',
             ], 401);
         }
 
-        $administrador = Administrador::where(
-            'usuario',
-            $request->usuario
-        )->first();
+        $administrador = Administrador::with('rol')
+            ->where('usuario', $request->usuario)
+            ->first();
+
+        if (! $this->adminAccess->canAccess($administrador)) {
+            return response()->json([
+                'message' => 'Usuario o contraseña incorrectos.',
+            ], 401);
+        }
 
         $token = $administrador->createToken(
-            'token-administrador'
+            'token-administrador',
+            ['admin']
         )->plainTextToken;
 
         return response()->json([
@@ -47,7 +58,10 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $accessToken = $request->user()->currentAccessToken();
+        if ($accessToken !== null) {
+            $accessToken->delete();
+        }
 
         return response()->json([
             'message' => 'Sesión cerrada correctamente.'

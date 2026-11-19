@@ -1,7 +1,7 @@
-@extends('plantilla.layout')
+@extends('layouts.admin')
 
-@section('titulo', 'Inicio')
+@section('title', 'Panel administrativo')
 
-@section('contenido')
+@section('content')
     @include('administrador.dashboard')
 @endsection

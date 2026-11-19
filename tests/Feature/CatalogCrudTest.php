@@ -2,137 +2,209 @@
 
 namespace Tests\Feature;
 
-use App\Models\Categoria;
-use App\Models\Marca;
-use App\Models\Presentacion;
-use App\Models\Producto;
+use App\Models\Administrador;
+use App\Models\Rol;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class CatalogCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_catalog_and_product_records_are_saved_updated_and_related_by_real_ids(): void
+    protected function setUp(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Agua purificada', 'estado' => true]);
-        $marca = Marca::create(['nombre' => 'Manantial', 'estado' => true]);
-        $presentacion = Presentacion::create(['nombre' => 'Garrafón 20 L', 'estado' => true]);
+        parent::setUp();
+
+        $role = Rol::create(['nombre' => 'Administrador', 'estado' => true]);
+        $admin = Administrador::create([
+            'nombres' => 'Prueba',
+            'apellidos' => 'Administrador',
+            'correo' => 'catalog-admin@example.test',
+            'usuario' => 'catalog-admin',
+            'contraseña' => Hash::make('Secreta123'),
+            'url_imagen' => '',
+            'rol_id' => $role->id,
+            'telefono' => '5512345678',
+            'direccion' => '',
+            'estado' => 'Activo',
+        ]);
+        $this->actingAs($admin, 'admin');
+    }
+
+    public function test_product_and_category_crud_use_the_protected_api(): void
+    {
+        $apiUrl = rtrim((string) config('services.api_admin.url'), '/');
+        $product = [
+            'id' => 17,
+            'nombre' => 'Garrafón retornable',
+            'categoria_id' => 1,
+            'presentacion_id' => 1,
+            'marca_id' => 1,
+            'precio' => 125.5,
+            'existencia' => 7,
+            'estado' => true,
+        ];
+
+        Http::fake(function (ClientRequest $request) use ($apiUrl, $product) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+
+            if ($path === parse_url($apiUrl . '/productos', PHP_URL_PATH)
+                && $request->method() === 'GET') {
+                return Http::response(['data' => [$product]]);
+            }
+
+            if ($request->method() === 'GET') {
+                if (preg_match('/\/\d+$/', (string) $path)) {
+                    return Http::response(['data' => [
+                        'id' => 17,
+                        'nombre' => 'Registro de prueba',
+                        'estado' => true,
+                    ]]);
+                }
+
+                return Http::response(['data' => []]);
+            }
+
+            return Http::response(
+                ['data' => ['id' => 17]],
+                $request->method() === 'POST' ? 201 : 200
+            );
+        });
+
+        $this->withSession(['api_admin_token' => 'catalog-api-token'])
+            ->get('/categorias/listar')
+            ->assertOk()
+            ->assertViewIs('admin.recursos.index')
+            ->assertSee('Otros módulos');
 
         $this->post('/categorias/guardar', [
             'nombre' => 'Accesorios',
-            'estado' => 'inactivo',
-        ])->assertRedirect('/categorias/listar')
-            ->assertSessionHas('status', 'Categoría registrada correctamente.');
-
-        $categoriaNueva = Categoria::where('nombre', 'Accesorios')->firstOrFail();
-        $this->assertFalse($categoriaNueva->estado);
+            'estado' => '1',
+        ])->assertRedirect(route('admin.categorias.index'));
 
         $this->put('/categorias/actualizar', [
-            'id' => $categoriaNueva->id,
+            'id' => 7,
             'nombre' => 'Accesorios para agua',
-        ])->assertRedirect('/categorias/listar');
+        ])->assertRedirect(route('admin.categorias.index'));
 
-        $this->assertFalse($categoriaNueva->fresh()->estado);
+        $this->delete('/categorias/borrar', ['id' => 7])
+            ->assertRedirect(route('admin.categorias.index'));
 
-        $this->post('/productos/guardar', [
+        $this->post('/admin/productos', [
             'nombre' => 'Garrafón retornable',
-            'categoria_id' => $categoria->id,
-            'presentacion_id' => $presentacion->id,
-            'marca_id' => $marca->id,
+            'categoria_id' => 1,
+            'presentacion_id' => 1,
+            'marca_id' => 1,
             'precio' => '125.50',
             'existencia' => 7,
             'descuento' => 0,
             'estado' => '1',
-            'imagen' => null,
-        ])->assertRedirect('/productos/listar')
-            ->assertSessionHas('status', 'Producto registrado correctamente.');
+        ])->assertRedirect(route('admin.productos.index'))
+            ->assertSessionHas('success', 'Producto registrado correctamente.');
 
-        $producto = Producto::firstOrFail();
-        $this->assertSame($categoria->id, $producto->categoria_id);
-        $this->assertSame($presentacion->id, $producto->presentacion_id);
-        $this->assertSame($marca->id, $producto->marca_id);
-
-        $this->get('/productos')
+        $this->get('/admin/productos')
             ->assertOk()
-            ->assertSee('Agua purificada')
-            ->assertSee('Garrafón 20 L')
-            ->assertSee('Manantial')
             ->assertSee('Garrafón retornable');
 
-        $this->put('/productos/actualizar', [
-            'id' => $producto->id,
+        $this->put('/admin/productos/17', [
+            'nombre' => 'Garrafón actualizado',
             'precio' => '140.00',
-        ])->assertRedirect('/productos/listar')
-            ->assertSessionHas('status', 'Producto actualizado correctamente.');
+        ])->assertRedirect(route('admin.productos.index'))
+            ->assertSessionHas('success', 'Producto actualizado correctamente.');
 
-        $producto->refresh();
-        $this->assertSame('140.00', $producto->precio);
-        $this->assertSame($categoria->id, $producto->categoria_id);
-        $this->assertSame(7, $producto->existencia);
-        $this->assertTrue($producto->estado);
+        $this->delete('/admin/productos/17')
+            ->assertRedirect(route('admin.productos.index'))
+            ->assertSessionHas('success', 'Producto eliminado correctamente.');
 
-        $this->delete('/categorias/borrar', ['id' => $categoria->id])
-            ->assertRedirect('/categorias/listar')
-            ->assertSessionHas('error');
-        $this->assertDatabaseHas('categorias', ['id' => $categoria->id]);
+        foreach ([
+            ['GET', '/categorias'],
+            ['POST', '/categorias'],
+            ['PUT', '/categorias/7'],
+            ['DELETE', '/categorias/7'],
+            ['GET', '/productos'],
+            ['POST', '/productos'],
+            ['PUT', '/productos/17'],
+            ['DELETE', '/productos/17'],
+        ] as [$method, $path]) {
+            Http::assertSent(fn (ClientRequest $request) =>
+                $request->method() === $method
+                && str_starts_with($request->url(), $apiUrl . $path)
+                && $request->hasHeader('Authorization', 'Bearer catalog-api-token')
+            );
+        }
 
-        $this->delete('/productos/borrar', ['id' => $producto->id])
-            ->assertRedirect('/productos/listar')
-            ->assertSessionHas('status', 'Producto eliminado correctamente.');
-
-        $this->delete('/categorias/borrar', ['id' => $categoria->id])
-            ->assertRedirect('/categorias/listar')
-            ->assertSessionHas('status', 'Categoría eliminada correctamente.');
+        $this->assertDatabaseCount('categorias', 0);
+        $this->assertDatabaseCount('productos', 0);
     }
 
-    public function test_brand_and_presentation_crud_uses_the_database_and_blocks_related_deletions(): void
+    public function test_brand_and_presentation_legacy_routes_use_api_and_the_admin_layout(): void
     {
-        $categoria = Categoria::create(['nombre' => 'Categoría', 'estado' => true]);
-        $marca = Marca::create(['nombre' => 'Marca', 'estado' => true]);
-        $presentacion = Presentacion::create(['nombre' => 'Presentación', 'estado' => true]);
+        $apiUrl = rtrim((string) config('services.api_admin.url'), '/');
+        Http::fake(function (ClientRequest $request) {
+            if ($request->method() === 'GET') {
+                if (preg_match('/\/\d+$/', (string) parse_url($request->url(), PHP_URL_PATH))) {
+                    return Http::response(['data' => [
+                        'id' => 3,
+                        'nombre' => 'Registro de prueba',
+                        'estado' => true,
+                    ]]);
+                }
 
-        $this->post('/marcas/guardar', ['nombre' => 'Marca alterna', 'estado' => '0'])
-            ->assertRedirect('/marcas/listar');
-        $marcaNueva = Marca::where('nombre', 'Marca alterna')->firstOrFail();
-        $this->put('/marcas/actualizar', ['id' => $marcaNueva->id, 'nombre' => 'Marca secundaria'])
-            ->assertRedirect('/marcas/listar');
-        $this->assertFalse($marcaNueva->fresh()->estado);
+                return Http::response(['data' => []]);
+            }
 
-        $this->post('/presentaciones/guardar', ['nombre' => 'Presentación alterna', 'estado' => '1'])
-            ->assertRedirect('/presentaciones/listar');
-        $presentacionNueva = Presentacion::where('nombre', 'Presentación alterna')->firstOrFail();
-        $this->put('/presentaciones/actualizar', [
-            'id' => $presentacionNueva->id,
-            'nombre' => 'Presentación secundaria',
-        ])->assertRedirect('/presentaciones/listar');
-        $this->assertTrue($presentacionNueva->fresh()->estado);
+            return Http::response(
+                ['data' => ['id' => 3]],
+                $request->method() === 'POST' ? 201 : 200
+            );
+        });
 
-        $this->get('/marcas/editar?id='.$marca->id)->assertOk()->assertSee('Marca');
-        $this->get('/presentaciones/mostrar?id='.$presentacion->id)->assertOk()->assertSee('Presentación');
+        $this->withSession(['api_admin_token' => 'legacy-catalog-token'])
+            ->get('/marcas/listar')
+            ->assertOk()
+            ->assertViewIs('admin.recursos.index');
 
-        $producto = Producto::create([
-            'nombre' => 'Producto relacionado',
-            'categoria_id' => $categoria->id,
-            'marca_id' => $marca->id,
-            'presentacion_id' => $presentacion->id,
-            'precio' => 10,
-            'estado' => true,
-        ]);
+        $this->get('/presentaciones/mostrar?id=3')
+            ->assertOk()
+            ->assertViewIs('admin.recursos.show')
+            ->assertSee('Distribuidora · Administración')
+            ->assertSee('Cerrar sesión');
 
-        $this->delete('/marcas/borrar', ['id' => $marca->id])
-            ->assertRedirect('/marcas/listar')
-            ->assertSessionHas('error');
-        $this->delete('/presentaciones/borrar', ['id' => $presentacion->id])
-            ->assertRedirect('/presentaciones/listar')
-            ->assertSessionHas('error');
+        $this->get('/marcas/editar/3')
+            ->assertOk()
+            ->assertViewIs('admin.recursos.form');
 
-        $this->delete('/productos/borrar', ['id' => $producto->id])
-            ->assertRedirect('/productos/listar');
+        $this->post('/marcas/guardar', [
+            'nombre' => 'Marca alterna',
+            'estado' => '1',
+        ])->assertRedirect(route('admin.marcas.index'));
 
-        $this->delete('/marcas/borrar', ['id' => $marca->id])
-            ->assertSessionHas('status', 'Marca eliminada correctamente.');
-        $this->delete('/presentaciones/borrar', ['id' => $presentacion->id])
-            ->assertSessionHas('status', 'Presentación eliminada correctamente.');
+        $this->put('/presentaciones/actualizar/3', [
+            'nombre' => 'Presentación alterna',
+            'id' => 3,
+        ])->assertRedirect(route('admin.presentaciones.index'));
+
+        $this->delete('/marcas/borrar/3')
+            ->assertRedirect(route('admin.marcas.index'));
+
+        foreach ([
+            ['GET', '/marcas'],
+            ['GET', '/presentaciones/3'],
+            ['POST', '/marcas'],
+            ['PUT', '/presentaciones/3'],
+            ['DELETE', '/marcas/3'],
+        ] as [$method, $path]) {
+            Http::assertSent(fn (ClientRequest $request) =>
+                $request->method() === $method
+                && str_starts_with($request->url(), $apiUrl . $path)
+                && $request->hasHeader('Authorization', 'Bearer legacy-catalog-token')
+            );
+        }
+
+        $this->assertDatabaseCount('marcas', 0);
+        $this->assertDatabaseCount('presentaciones', 0);
     }
 }

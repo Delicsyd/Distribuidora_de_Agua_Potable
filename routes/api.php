@@ -1,14 +1,35 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CatalogoApiController;
 use App\Http\Controllers\Api\CrudController;
+use App\Http\Controllers\Api\CustomerAccountController;
+use App\Http\Middleware\RequireCustomerBearer;
 use Illuminate\Support\Facades\Route;
 
 // Ruta pública para iniciar sesión
 Route::post('/login', [AuthController::class, 'login']);
 
+Route::prefix('clientes')->name('api.customer.')->controller(CustomerAccountController::class)->group(function () {
+    Route::post('/registro', 'register')->middleware('throttle:5,1')->name('register');
+    Route::post('/login', 'login')->middleware('throttle:10,1')->name('login');
+
+    Route::middleware(['auth:customer_api', RequireCustomerBearer::class])->group(function () {
+        Route::get('/perfil', 'profile')->name('profile');
+        Route::patch('/perfil', 'update')->name('profile.update');
+        Route::post('/perfil/imagen', 'updateImage')->name('profile.image');
+        Route::put('/perfil/contrasena', 'updatePassword')->middleware('throttle:10,1')->name('password.update');
+        Route::post('/logout', 'logout')->name('logout');
+    });
+});
+
+Route::prefix('catalogo/productos')->name('api.catalogo.productos.')->group(function () {
+    Route::get('/', [CatalogoApiController::class, 'index'])->name('index');
+    Route::get('/{id}', [CatalogoApiController::class, 'show'])->whereNumber('id')->name('show');
+});
+
 // Rutas protegidas: requieren un token de administrador
-Route::middleware('auth:admin_api')->group(function () {
+Route::middleware(['auth:admin_api', 'admin.active', 'abilities:admin'])->group(function () {
 
     // Autenticación
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -22,10 +43,16 @@ Route::middleware('auth:admin_api')->group(function () {
         Route::apiResource('presentaciones', CrudController::class);
         Route::apiResource('marcas', CrudController::class);
         Route::apiResource('productos', CrudController::class);
-        Route::apiResource('clientes', CrudController::class);
+        Route::apiResource('clientes', CrudController::class)->where(['cliente' => '[0-9]+']);
         Route::apiResource('direcciones', CrudController::class);
         Route::apiResource('metodos-pago', CrudController::class);
-        Route::apiResource('pedidos', CrudController::class);
+        Route::get('pedidos', [CrudController::class, 'index'])->name('pedidos.index');
+        Route::get('pedidos/{id}', [CrudController::class, 'show'])
+            ->whereNumber('id')
+            ->name('pedidos.show');
+        Route::delete('pedidos/{id}', [CrudController::class, 'destroy'])
+            ->whereNumber('id')
+            ->name('pedidos.destroy');
         Route::apiResource('productos-pedido', CrudController::class);
         Route::apiResource('repartidores', CrudController::class);
         Route::apiResource('proveedores', CrudController::class);

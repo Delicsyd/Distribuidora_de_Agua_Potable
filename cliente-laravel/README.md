@@ -1,6 +1,6 @@
 # Distribuidora de Agua Potable
 
-Cliente Laravel 12 para las actividades de catálogo público, carrito de compras y administración. El cliente usa Bootstrap y Laravel HttpClient. Las páginas públicas y las del panel comparten el encabezado, el menú y el pie de página.
+Cliente Laravel 12 con catálogo público, carrito de compras, cuentas de clientes y administración. El cliente usa Bootstrap y Laravel HttpClient. Las páginas comparten el encabezado, el menú y el pie de página.
 
 ## Ejecutar en Windows
 
@@ -77,6 +77,40 @@ Graba a **1280 × 720 o más**. Duración sugerida **4 minutos y 40 segundos**.
 | 2:30–3:30 | Cambia una cantidad, guarda, compara el total y recarga. | «El cliente comprueba la existencia actual. La sesión conserva los IDs y cantidades al recargar». |
 | 3:30–4:15 | Elimina un producto y muestra que el otro sigue presente. Pulsa **Vaciar carrito** y comprueba el contador en cero. | «Eliminar afecta solo el producto seleccionado. Vaciar borra únicamente los datos del carrito». |
 | 4:15–4:40 | Muestra las rutas del carrito y el estado vacío. | «Las rutas del carrito viven en el cliente. La API solo se consulta para obtener los productos». |
+
+## Cuenta del cliente
+
+La versión anterior, con catálogo y carrito, se conserva en el [commit de respaldo `42c9236`](https://github.com/Delicsyd/Distribuidora_de_Agua_Potable/tree/42c923659644bf6514d158793916b158330d5e01).
+
+El catálogo y el carrito están disponibles para visitantes. **Registrarse** crea una cuenta en la API y abre la sesión del cliente. **Iniciar sesión** solicita un token con el correo y la contraseña. Desde **Perfil** se consultan los datos de la cuenta y se pueden guardar de forma independiente los datos generales, la foto y la contraseña.
+
+| Operación | Ruta del sitio en 8001 | Endpoint de API en 8000 |
+| --- | --- | --- |
+| Registro | `POST /cliente/registro` | `POST /api/clientes/registro` |
+| Inicio de sesión | `POST /cliente/login` | `POST /api/clientes/login` |
+| Ver perfil | `GET /cliente/perfil` | `GET /api/clientes/perfil` |
+| Actualizar datos generales | `PATCH /cliente/perfil` | `PATCH /api/clientes/perfil` |
+| Actualizar imagen | `POST /cliente/perfil/imagen` | `POST /api/clientes/perfil/imagen` |
+| Cambiar contraseña | `PUT /cliente/perfil/contrasena` | `PUT /api/clientes/perfil/contrasena` |
+| Cierre de sesión | `POST /cliente/logout` | `POST /api/clientes/logout` |
+
+El token de cliente se conserva en la sesión cifrada del sitio y el servidor lo envía como `Authorization: Bearer` al consultar o actualizar el perfil. El navegador recibe la cookie de sesión y el nombre del cliente en el encabezado. Al cerrar sesión, el cliente solicita la revocación del token y elimina los datos de acceso locales. El carrito sigue disponible.
+
+La carga de imagen usa el servicio Cloudinary que ya utiliza la API. Si el proceso PHP de la API no tiene acceso a Cloudinary, `API_CUSTOMER_BASE_URL` puede apuntar a otra instancia de la misma API, por ejemplo la de Apache/XAMPP. El catálogo conserva `API_BASE_URL`.
+
+El acceso con Google del proyecto principal conserva las cuentas ya vinculadas. Las cuentas registradas con contraseña usan el formulario del cliente. Coincidir en el correo no vincula automáticamente las cuentas.
+
+### Guion de demostración de cuentas de clientes
+
+Graba a **1280 × 720 o más**. Duración sugerida **4 minutos y 40 segundos**.
+
+| Tiempo | Qué mostrar |
+| --- | --- |
+| 0:00–0:35 | Abre el cliente en 8001 y el catálogo JSON en 8000. Muestra que un visitante puede ver el catálogo y el carrito. |
+| 0:35–1:20 | Registra una cuenta destinada a la grabación. Comprueba que el sitio abre el perfil y muestra el nombre. Explica que el endpoint de registro devuelve un token. Mantén su valor oculto. |
+| 1:20–2:10 | Cierra sesión e inicia sesión con esa cuenta. Muestra cómo cambia el menú y cómo el servicio usa el token de sesión en las solicitudes a la API. |
+| 2:10–3:40 | Desde Perfil, guarda los datos generales, selecciona y carga una foto autorizada, y cambia la contraseña con su formulario independiente. |
+| 3:40–4:40 | Muestra los siete endpoints de la tabla, cierra sesión, intenta abrir el perfil y vuelve al catálogo y al carrito. Explica qué operaciones requieren token y dónde se almacena. |
 
 ## Área administrativa
 

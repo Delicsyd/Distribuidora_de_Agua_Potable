@@ -3,6 +3,15 @@
 namespace Tests\Feature;
 
 use App\Models\Administrador;
+use App\Models\Categoria;
+use App\Models\Cliente;
+use App\Models\Direccion;
+use App\Models\Marca;
+use App\Models\MetodoPago;
+use App\Models\Pedido;
+use App\Models\Presentacion;
+use App\Models\Producto;
+use App\Models\ProductoPedido;
 use App\Models\Rol;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -25,6 +34,7 @@ class ApiCrudTest extends TestCase
 
     public function test_all_project_resources_support_json_crud_with_database_records(): void
     {
+        $this->authenticateAdministrator();
         $ids = [];
 
         $ids['roles'] = $this->createAndUpdate('roles', [
@@ -98,7 +108,7 @@ class ApiCrudTest extends TestCase
             'estado' => true,
         ], 'nombre', 'API pago actualizado');
 
-        $ids['pedidos'] = $this->createAndUpdate('pedidos', [
+        $pedido = Pedido::create([
             'cliente_id' => $ids['clientes'],
             'metodo_pago_id' => $ids['metodos-pago'],
             'fecha' => '2026-10-29',
@@ -106,7 +116,15 @@ class ApiCrudTest extends TestCase
             'descuento' => 0,
             'total' => 125,
             'estado' => true,
-        ], 'total', '150.00');
+        ]);
+        $ids['pedidos'] = $pedido->id;
+
+        $this->getJson('/api/pedidos')
+            ->assertOk()
+            ->assertJsonFragment(['id' => $pedido->id]);
+        $this->getJson("/api/pedidos/{$pedido->id}")
+            ->assertOk()
+            ->assertJsonPath('data.id', $pedido->id);
 
         $ids['productos-pedido'] = $this->createAndUpdate('productos-pedido', [
             'pedido_id' => $ids['pedidos'],
@@ -152,6 +170,11 @@ class ApiCrudTest extends TestCase
         $this->assertDatabaseHas('administradores', [
             'id' => $ids['administradores'],
         ]);
+        $this->postJson('/api/pedidos', [])->assertMethodNotAllowed();
+        $this->putJson("/api/pedidos/{$pedido->id}", ['total' => 200])
+            ->assertMethodNotAllowed();
+        $this->patchJson("/api/pedidos/{$pedido->id}", ['total' => 200])
+            ->assertMethodNotAllowed();
         $this->assertTrue(Hash::check(
             'Secreta123',
             Administrador::findOrFail($ids['administradores'])->contraseña
@@ -186,6 +209,8 @@ class ApiCrudTest extends TestCase
 
     public function test_invalid_input_and_unknown_ids_return_json_errors(): void
     {
+        $this->authenticateAdministrator();
+
         $this->postJson('/api/categorias', ['nombre' => ''])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('nombre');
@@ -193,6 +218,89 @@ class ApiCrudTest extends TestCase
         $this->getJson('/api/categorias/999999')
             ->assertNotFound()
             ->assertJsonPath('message', 'Registro no encontrado.');
+    }
+
+    public function test_api_preserves_delete_guards_for_records_with_related_data(): void
+    {
+        $this->authenticateAdministrator();
+        $role = Rol::firstOrFail();
+
+        $category = Categoria::create(['nombre' => 'Categoría relacionada', 'estado' => true]);
+        $brand = Marca::create(['nombre' => 'Marca relacionada', 'estado' => true]);
+        $presentation = Presentacion::create(['nombre' => 'Presentación relacionada', 'estado' => true]);
+        $product = Producto::create([
+            'nombre' => 'Producto relacionado',
+            'categoria_id' => $category->id,
+            'presentacion_id' => $presentation->id,
+            'marca_id' => $brand->id,
+            'precio' => 100,
+            'existencia' => 5,
+            'estado' => true,
+        ]);
+        $client = Cliente::create([
+            'nombres' => 'Cliente',
+            'apellidos' => 'Relacionado',
+            'correo' => 'related-client@example.test',
+            'contraseña' => Hash::make('Secreta123'),
+            'telefono' => '5522221111',
+            'estado' => true,
+        ]);
+        Direccion::create([
+            'cliente_id' => $client->id,
+            'calle' => 'Calle Uno',
+            'numero' => '10',
+            'colonia' => 'Centro',
+            'ciudad' => 'Ciudad de México',
+            'codigo_postal' => '06000',
+            'estado' => true,
+        ]);
+        $paymentMethod = MetodoPago::create([
+            'nombre' => 'Método relacionado',
+            'descripcion' => 'Pago de prueba',
+            'estado' => true,
+        ]);
+        $order = Pedido::create([
+            'cliente_id' => $client->id,
+            'metodo_pago_id' => $paymentMethod->id,
+            'fecha' => '2026-11-17',
+            'iva' => 0,
+            'descuento' => 0,
+            'total' => 100,
+            'estado' => true,
+        ]);
+        ProductoPedido::create([
+            'pedido_id' => $order->id,
+            'producto_id' => $product->id,
+            'cantidad' => 1,
+            'precio' => 100,
+            'estado' => true,
+        ]);
+
+        $this->deleteJson("/api/roles/{$role->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede eliminar el rol porque está asignado a administradores.');
+        $this->deleteJson("/api/categorias/{$category->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede eliminar la categoría porque tiene productos relacionados.');
+        $this->deleteJson("/api/marcas/{$brand->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede eliminar la marca porque tiene productos relacionados.');
+        $this->deleteJson("/api/presentaciones/{$presentation->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede eliminar la presentación porque tiene productos relacionados.');
+        $this->deleteJson("/api/productos/{$product->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede eliminar el producto porque aparece en pedidos.');
+        $this->deleteJson("/api/clientes/{$client->id}")
+            ->assertStatus(409)
+            ->assertJsonPath('message', 'No se puede eliminar el cliente porque tiene direcciones o pedidos relacionados.');
+
+        $this->assertDatabaseHas('roles', ['id' => $role->id]);
+        $this->assertDatabaseHas('categorias', ['id' => $category->id]);
+        $this->assertDatabaseHas('marcas', ['id' => $brand->id]);
+        $this->assertDatabaseHas('presentaciones', ['id' => $presentation->id]);
+        $this->assertDatabaseHas('productos', ['id' => $product->id]);
+        $this->assertDatabaseHas('clientes', ['id' => $client->id]);
     }
 
     public function test_administrator_registration_requires_matching_password_confirmation(): void
@@ -301,6 +409,19 @@ class ApiCrudTest extends TestCase
             'direccion' => '',
             'estado' => 'activo',
         ]);
+    }
+
+    private function authenticateAdministrator(): void
+    {
+        $rol = Rol::create(['nombre' => 'Administrador', 'estado' => true]);
+        $actor = $this->crearAdministrador(
+            'actor-crud',
+            'actor-crud@example.test',
+            '5599999999',
+            $rol->id
+        );
+
+        Sanctum::actingAs($actor, ['admin'], 'admin_api');
     }
 
     private function createAndUpdate(

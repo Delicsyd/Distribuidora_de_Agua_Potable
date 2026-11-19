@@ -1,4 +1,4 @@
-@extends('plantilla.layout')
+@extends('layouts.admin')
 
 @section('titulo', 'Detalle de '.$modulo)
 
@@ -18,7 +18,7 @@
                         <dd class="rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-700 dark:text-white">
                             @if ($campo['tipo'] === 'image' && !empty($registro[$nombre]))
                                 <img src="{{ $registro[$nombre] }}" alt="{{ $campo['etiqueta'] }}" class="h-24 w-24 rounded object-cover">
-                            @elseif ($nombre === 'estado' && in_array($modulo, ['clientes', 'categorias', 'marcas', 'presentaciones', 'productos', 'roles'], true))
+                            @elseif ($nombre === 'estado')
                                 {{ $registro[$nombre] ? 'Activo' : 'Inactivo' }}
                             @else
                                 {{ $registro[$nombre] ?? '—' }}
@@ -30,7 +30,9 @@
         </dl>
 
         <div class="mt-8 flex flex-wrap gap-3 border-t border-slate-200 pt-6 dark:border-slate-700">
-            <a href="{{ url($ruta.'/editar/'.$registro['id']) }}" class="rounded-lg bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400">Editar</a>
+            @if ($modulo !== 'pedidos')
+                <a href="{{ url($ruta.'/editar/'.$registro['id']) }}" class="rounded-lg bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400">Editar</a>
+            @endif
             <form action="{{ url($ruta.'/borrar/'.$registro['id']) }}" method="POST">
                 @csrf
                 @method('DELETE')

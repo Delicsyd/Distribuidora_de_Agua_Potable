@@ -3,14 +3,23 @@
 namespace App\Http\Controllers;
 
 use App\Models\Categoria;
+use App\Models\Cliente;
+use App\Models\Direccion;
+use App\Models\MetodoPago;
 use App\Models\Marca;
+use App\Models\Pedido;
 use App\Models\Presentacion;
+use App\Models\Producto;
+use App\Models\Repartidor;
 use App\Services\CloudinaryImageService;
 use Cloudinary\Api\Exception\ApiError;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\Request;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 use RuntimeException;
 
 abstract class DemoCrudController extends Controller
@@ -24,6 +33,8 @@ abstract class DemoCrudController extends Controller
     protected string $modelo;
 
     protected array $campos = [];
+
+    protected array $reglas = [];
 
     protected function validar(Request $request, array $reglas, array $mensajes = []): array
     {
@@ -48,6 +59,158 @@ abstract class DemoCrudController extends Controller
             'campos' => $campos,
             'opcionesFaltantes' => $opcionesFaltantes,
         ], $adicionales);
+    }
+
+    protected function listarRegistros()
+    {
+        $modelo = new $this->modelo();
+
+        return $this->ver('listado', [
+            'registros' => $modelo->newQuery()->orderByDesc('id')->get()->toArray(),
+        ]);
+    }
+
+    protected function mostrarFormulario()
+    {
+        return $this->ver('registro');
+    }
+
+    protected function mostrarEdicion(Request $request)
+    {
+        $registro = $this->buscarRegistro($request)->toArray();
+        $campos = $this->camposConOpciones();
+
+        if (isset($campos['password'])) {
+            $campos['password']['obligatorio'] = false;
+        }
+
+        return $this->ver('edicion', [
+            'campos' => $campos,
+            'registro' => $registro,
+        ]);
+    }
+
+    protected function mostrarRegistro(Request $request)
+    {
+        return $this->ver('mostrar', [
+            'registro' => $this->buscarRegistro($request)->toArray(),
+        ]);
+    }
+
+    protected function guardarRegistro(Request $request, bool $actualizar = false)
+    {
+        $registro = $actualizar ? $this->buscarRegistro($request) : new $this->modelo();
+        $datos = $this->validarRegistro($request, $registro, $actualizar);
+
+        if ($actualizar && $datos === []) {
+            return redirect()->back()->with('error', 'Debes enviar al menos un campo para actualizar.');
+        }
+
+        $camposImagen = collect($this->campos)
+            ->filter(fn (array $campo) => $campo['tipo'] === 'image')
+            ->keys()
+            ->all();
+        $imagenes = $this->subirImagenes($request, $camposImagen);
+
+        foreach ($camposImagen as $campo) {
+            unset($datos[$campo]);
+        }
+
+        $datos = array_merge($datos, $imagenes);
+
+        if (isset($datos['password']) && $datos['password'] !== '') {
+            $datos['password'] = Hash::make($datos['password']);
+        } elseif (array_key_exists('password', $datos)) {
+            unset($datos['password']);
+        }
+
+        $registro->fill($datos);
+        $registro->save();
+
+        $mensaje = $actualizar
+            ? ucfirst($this->modulo).' actualizado correctamente.'
+            : ucfirst($this->modulo).' registrado correctamente.';
+
+        return redirect()->to($this->ruta.'/listar')
+            ->with('status', $mensaje)
+            ->with('uploadedImages', $imagenes);
+    }
+
+    protected function eliminarRegistro(Request $request)
+    {
+        $registro = $this->buscarRegistro($request);
+
+        try {
+            $registro->delete();
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return redirect()->to($this->ruta.'/listar')
+                ->with('error', 'No fue posible eliminar el registro; puede tener información relacionada.');
+        }
+
+        return redirect()->to($this->ruta.'/listar')
+            ->with('status', ucfirst($this->modulo).' eliminado correctamente.');
+    }
+
+    protected function validarRegistro(Request $request, $registro, bool $actualizar): array
+    {
+        if ($request->exists('estado') && $request->input('estado') !== null && $request->input('estado') !== '') {
+            $request->merge(['estado' => $this->normalizarEstado($request->input('estado'))]);
+        }
+
+        if ($request->filled('hora') && strlen((string) $request->input('hora')) === 5) {
+            $request->merge(['hora' => $request->input('hora').':00']);
+        }
+
+        $rules = [];
+
+        foreach ($this->reglas as $campo => $campoRules) {
+            if ($actualizar && $campo === 'password') {
+                $campoRules = 'nullable|string|min:8|max:255';
+            }
+
+            $compiledRules = [];
+
+            foreach (is_array($campoRules) ? $campoRules : explode('|', $campoRules) as $rule) {
+                if (is_string($rule) && str_starts_with($rule, 'unique:')) {
+                    [$tabla, $columna] = array_pad(
+                        explode(',', substr($rule, strlen('unique:')), 2),
+                        2,
+                        $campo
+                    );
+                    $compiledRules[] = $actualizar
+                        ? Rule::unique($tabla, $columna)->ignore($registro->getKey(), $registro->getKeyName())
+                        : Rule::unique($tabla, $columna);
+
+                    continue;
+                }
+
+                $compiledRules[] = $rule;
+            }
+
+            if ($actualizar) {
+                array_unshift($compiledRules, 'sometimes');
+            }
+
+            $rules[$campo] = $compiledRules;
+        }
+
+        $data = $this->validar($request, $rules);
+
+        if ($actualizar && isset($data['password']) && ($data['password'] === null || $data['password'] === '')) {
+            unset($data['password']);
+        }
+
+        return $data;
+    }
+
+    protected function buscarRegistro(Request $request)
+    {
+        $id = $request->route('id') ?? $request->input('id');
+        $modelo = new $this->modelo();
+
+        return $modelo->newQuery()->findOrFail($id);
     }
 
     protected function ver(string $pagina, array $adicionales = [])
@@ -115,36 +278,6 @@ abstract class DemoCrudController extends Controller
         return array_merge($datos, $imagenes);
     }
 
-    protected function respuestaConImagenes(string $accion, array $imagenes)
-    {
-        $estado = $this->respuestaDemo($accion);
-
-        if ($imagenes !== []) {
-            $estado .= ' Las imágenes sí se cargaron correctamente a Cloudinary.';
-        }
-
-        return redirect()->back()
-            ->with('status', $estado)
-            ->with('uploadedImages', $imagenes);
-    }
-
-    protected function registroDePrueba($id = 1): array
-    {
-        $registro = ['id' => $id];
-
-        foreach ($this->camposConOpciones() as $nombre => $campo) {
-            if ($campo['tipo'] === 'select') {
-                $registro[$nombre] = array_key_first($campo['opciones']);
-            } elseif ($campo['tipo'] === 'image') {
-                $registro[$nombre] = null;
-            } else {
-                $registro[$nombre] = 'Dato de prueba';
-            }
-        }
-
-        return $registro;
-    }
-
     protected function camposConOpciones(): array
     {
         $campos = $this->campos;
@@ -164,82 +297,32 @@ abstract class DemoCrudController extends Controller
     protected function opcionesPara(string $nombre): array
     {
         if ($nombre === 'estado') {
-            return match ($this->modulo) {
-                'pedidos' => [
-                    'pendiente' => 'Pendiente de pago',
-                    'confirmado' => 'Confirmado',
-                    'preparando' => 'En preparación',
-                    'enviado' => 'Enviado',
-                    'entregado' => 'Entregado',
-                    'cancelado' => 'Cancelado',
-                ],
-                'entregas' => [
-                    'pendiente' => 'Pendiente',
-                    'en_camino' => 'En camino',
-                    'entregada' => 'Entregada',
-                    'incidencia' => 'Incidencia reportada',
-                ],
-                'productos de pedidos' => [
-                    'pendiente' => 'Pendiente de surtir',
-                    'surtido' => 'Surtido',
-                    'cancelado' => 'Cancelado',
-                ],
-                'clientes', 'categorias', 'marcas', 'presentaciones', 'productos' => [
-                    1 => 'Activo',
-                    0 => 'Inactivo',
-                ],
-                default => [
-                    'activo' => 'Activo',
-                    'inactivo' => 'Inactivo',
-                ],
-            };
+            return [1 => 'Activo', 0 => 'Inactivo'];
         }
 
         return match ($nombre) {
             'categoria_id' => Categoria::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'presentacion_id' => Presentacion::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             'marca_id' => Marca::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
-            'cliente_id' => [
-                1 => 'María López',
-                2 => 'Carlos Hernández',
-                3 => 'Ana García',
-            ],
-            'metodo_pago_id' => [
-                1 => 'Efectivo al recibir',
-                2 => 'Tarjeta bancaria',
-                3 => 'Transferencia bancaria',
-            ],
-            'pedido_id' => [
-                1001 => 'Pedido #1001',
-                1002 => 'Pedido #1002',
-                1003 => 'Pedido #1003',
-            ],
-            'repartidor_id' => [
-                1 => 'Juan Pérez',
-                2 => 'Luis Hernández',
-                3 => 'Pedro Ramírez',
-            ],
-            'direccion_id' => [
-                1 => 'Casa - Zona Centro',
-                2 => 'Oficina - Zona Norte',
-                3 => 'Casa - Zona Sur',
-            ],
-            'producto_id' => [
-                1 => 'Garrafón de agua de 20 litros',
-                2 => 'Botella de agua de 1 litro',
-                3 => 'Paquete de botellas de 600 ml',
-            ],
+            'cliente_id' => Cliente::query()->orderBy('nombres')->get()
+                ->mapWithKeys(fn (Cliente $cliente) => [$cliente->id => trim($cliente->nombres.' '.$cliente->apellidos)])
+                ->all(),
+            'metodo_pago_id' => MetodoPago::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
+            'pedido_id' => Pedido::query()->orderByDesc('id')->get()
+                ->mapWithKeys(fn (Pedido $pedido) => [$pedido->id => 'Pedido #'.$pedido->id])
+                ->all(),
+            'repartidor_id' => Repartidor::query()->orderBy('nombres')->get()
+                ->mapWithKeys(fn (Repartidor $repartidor) => [
+                    $repartidor->id => trim($repartidor->nombres.' '.$repartidor->apellidos),
+                ])
+                ->all(),
+            'direccion_id' => Direccion::query()->orderBy('id')->get()
+                ->mapWithKeys(fn (Direccion $direccion) => [
+                    $direccion->id => trim($direccion->calle.' '.$direccion->numero.', '.$direccion->colonia),
+                ])
+                ->all(),
+            'producto_id' => Producto::query()->orderBy('nombre')->pluck('nombre', 'id')->all(),
             default => [],
         };
-    }
-
-    protected function registrosDePrueba(): array
-    {
-        return [$this->registroDePrueba()];
-    }
-
-    protected function respuestaDemo(string $accion): string
-    {
-        return strtoupper($this->modulo).' '.$accion.' (DEMOSTRACIÓN: NO SE GUARDARON CAMBIOS)';
     }
 }

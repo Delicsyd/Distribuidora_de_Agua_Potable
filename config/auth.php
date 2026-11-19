@@ -9,6 +9,11 @@ return [
 
     'guards' => [
 
+        'customer_api' => [
+            'driver' => 'sanctum',
+            'provider' => 'clientes',
+        ],
+
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
@@ -17,6 +22,11 @@ return [
         'admin' => [
             'driver' => 'session',
             'provider' => 'administradores',
+        ],
+
+        'cliente' => [
+            'driver' => 'session',
+            'provider' => 'clientes',
         ],
         
         'admin_api' => [
@@ -36,6 +46,11 @@ return [
         'administradores' => [
             'driver' => 'eloquent',
             'model' => App\Models\Administrador::class,
+        ],
+
+        'clientes' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\Cliente::class,
         ],
 
     ],

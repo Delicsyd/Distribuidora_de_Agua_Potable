@@ -3,94 +3,111 @@
 namespace Tests\Feature;
 
 use App\Models\Administrador;
-use App\Models\Rol;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AdministradorCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_administrator_registration_hashes_password_and_uses_the_role_relation(): void
+    protected function setUp(): void
     {
-        $rol = Rol::create(['nombre' => 'Gerente', 'estado' => true]);
+        parent::setUp();
 
-        $this->post('/admin/guardar', $this->datosAdministrador([
-            'rol_id' => $rol->id,
-        ]))->assertRedirect('/admin/listar')
-            ->assertSessionHas('status', 'Administrador registrado correctamente.');
-
-        $administrador = Administrador::with('rol')->firstOrFail();
-        $this->assertTrue(Hash::check('Secreta123', $administrador->contraseña));
-        $this->assertSame($rol->id, $administrador->rol_id);
-        $this->assertSame($rol->nombre, $administrador->rol->nombre);
-        $this->assertSame('', $administrador->url_imagen);
-
-        $this->get('/admin/listar')
-            ->assertOk()
-            ->assertSee('Gerente')
-            ->assertSee('admin@empresa.test')
-            ->assertDontSee($administrador->contraseña);
-        $this->get('/admin/editar/'.$administrador->id)->assertOk();
-        $this->get('/admin/mostrar/'.$administrador->id)->assertOk();
+        $this->authenticateWebAdministrator();
     }
 
-    public function test_administrator_password_errors_are_not_flashed_and_last_active_admin_is_protected(): void
+    public function test_admin_resource_pages_and_mutations_use_the_protected_api(): void
     {
-        $rol = Rol::create(['nombre' => 'Gerente', 'estado' => true]);
-
-        $this->from('/admin/crear')
-            ->post('/admin/guardar', $this->datosAdministrador([
-                'rol_id' => $rol->id,
-                'contraseña_confirmation' => 'No coincide',
-            ]))
-            ->assertRedirect('/admin/crear')
-            ->assertSessionHasErrors('contraseña')
-            ->assertSessionMissing('_old_input.contraseña')
-            ->assertSessionMissing('_old_input.contraseña_confirmation');
-
-        $administrador = Administrador::create(array_merge(
-            $this->datosAdministrador(['rol_id' => $rol->id]),
-            ['contraseña' => Hash::make('Secreta123'), 'url_imagen' => '']
-        ));
-
-        $this->delete('/admin/borrar/'.$administrador->id)
-            ->assertRedirect('/admin/listar')
-            ->assertSessionHas('error');
-        $this->assertDatabaseHas('administradores', ['id' => $administrador->id]);
-
-        $otroAdministrador = Administrador::create(array_merge(
-            $this->datosAdministrador([
-                'usuario' => 'otroadmin',
-                'telefono' => '5555555556',
-                'rol_id' => $rol->id,
-            ]),
-            ['contraseña' => Hash::make('Secreta123'), 'url_imagen' => '']
-        ));
-        Auth::guard('admin')->login($administrador);
-
-        $this->delete('/admin/borrar/'.$administrador->id)
-            ->assertRedirect('/admin/listar')
-            ->assertSessionHas('error');
-        $this->assertDatabaseHas('administradores', ['id' => $administrador->id]);
-        $this->assertDatabaseHas('administradores', ['id' => $otroAdministrador->id]);
-    }
-
-    private function datosAdministrador(array $overrides = []): array
-    {
-        return array_merge([
+        $apiUrl = rtrim((string) config('services.api_admin.url'), '/');
+        $record = [
+            'id' => 17,
             'nombres' => 'Ana',
             'apellidos' => 'García',
-            'correo' => 'admin@empresa.test',
-            'usuario' => 'anaadmin',
+            'correo' => 'ana@example.test',
+            'usuario' => 'ana',
+            'contraseña' => '$2y$12$stored-hash',
+            'url_imagen' => '',
+            'rol_id' => 1,
+            'telefono' => '5512345678',
+            'direccion' => '',
+            'estado' => 'activo',
+        ];
+
+        Http::fake(function (ClientRequest $request) use ($apiUrl, $record) {
+            if ($request->url() === $apiUrl . '/roles') {
+                return Http::response(['data' => [['id' => 1, 'nombre' => 'Administrador']]]);
+            }
+            if ($request->url() === $apiUrl . '/administradores/17') {
+                return Http::response(['data' => $record]);
+            }
+            if ($request->url() === $apiUrl . '/administradores' && $request->method() === 'GET') {
+                return Http::response(['data' => [$record]]);
+            }
+            if ($request->method() === 'POST') {
+                return Http::response(['data' => ['id' => 17]], 201);
+            }
+
+            return Http::response(['data' => ['id' => 17]]);
+        });
+
+        $this->withSession(['api_admin_token' => 'administrator-panel-token'])
+            ->get('/admin/administradores')
+            ->assertOk()
+            ->assertSee('ana@example.test')
+            ->assertDontSee('$2y$12$stored-hash');
+
+        $this->get('/admin/administradores/17')
+            ->assertOk()
+            ->assertDontSee('$2y$12$stored-hash');
+        $this->get('/admin/administradores/17/editar')
+            ->assertOk()
+            ->assertSee('Nueva contraseña');
+        $this->get('/admin/administradores/crear')
+            ->assertOk()
+            ->assertSee('Confirmar contraseña');
+
+        $this->post('/admin/administradores', [
+            'nombres' => 'Nuevo',
+            'apellidos' => 'Administrador',
+            'correo' => 'nuevo@example.test',
+            'usuario' => 'nuevo',
             'contraseña' => 'Secreta123',
             'contraseña_confirmation' => 'Secreta123',
-            'telefono' => '5555555555',
+            'url_imagen' => 'https://example.test/admin.png',
             'rol_id' => 1,
-            'estado' => '1',
-            'direccion' => 'Centro',
-        ], $overrides);
+            'telefono' => '5511111111',
+            'estado' => 'activo',
+        ])->assertRedirect(route('admin.administradores.index'));
+
+        $this->put('/admin/administradores/17', ['nombres' => 'Ana actualizada'])
+            ->assertRedirect(route('admin.administradores.index'));
+        $this->delete('/admin/administradores/17')
+            ->assertRedirect(route('admin.administradores.index'));
+
+        foreach (['GET', 'POST', 'PUT', 'DELETE'] as $method) {
+            Http::assertSent(fn (ClientRequest $request) =>
+                $request->method() === $method
+                && str_starts_with($request->url(), $apiUrl . '/administradores')
+                && $request->hasHeader('Authorization', 'Bearer administrator-panel-token')
+            );
+        }
+
+        $this->assertDatabaseCount('administradores', 0);
+    }
+
+    public function test_legacy_admin_crud_urls_cannot_write_directly_to_eloquent(): void
+    {
+        $this->withSession(['api_admin_token' => 'administrator-panel-token'])
+            ->get('/admin/listar')
+            ->assertRedirect('/admin/administradores');
+
+        $this->post('/admin/guardar', [
+            'nombres' => 'No debe registrarse',
+        ])->assertNotFound();
+
+        $this->assertDatabaseCount('administradores', 0);
     }
 }

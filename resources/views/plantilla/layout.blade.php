@@ -20,10 +20,23 @@
             <div id="admin-navbar" class="hidden w-full md:block md:w-auto">
                 <ul class="mt-4 flex flex-col gap-2 font-medium md:mt-0 md:flex-row md:items-center md:gap-6">
                     <li><a href="{{ url('/') }}" class="hover:text-cyan-700">Inicio</a></li>
-                    <li><a href="{{ url('/inicio') }}" class="hover:text-cyan-700">Administrador</a></li>
-                    <li class="flex gap-2"><a href="{{ url('/admin/crear') }}" class="hover:text-cyan-700">Admin formulario</a><a href="{{ url('/admin/listar') }}" class="text-slate-500 hover:text-cyan-700">listado</a></li>
-                    <li class="flex gap-2"><a href="{{ url('/clientes') }}" class="hover:text-cyan-700">Clientes formulario</a><a href="{{ url('/clientes') }}" class="text-slate-500 hover:text-cyan-700">listado</a></li>
-                    <li class="flex gap-2"><a href="{{ url('/productos') }}" class="hover:text-cyan-700">Productos formulario</a><a href="{{ url('/productos') }}" class="text-slate-500 hover:text-cyan-700">listado</a></li>
+                    <li><a href="{{ route('catalogo.index') }}" class="hover:text-cyan-700">Catálogo</a></li>
+                    @auth('admin')
+                        <li><a href="{{ route('admin.inicio') }}" class="hover:text-cyan-700">Panel administrativo</a></li>
+                        <li><a href="{{ route('admin.administradores.index') }}" class="hover:text-cyan-700">Administradores</a></li>
+                        <li><a href="{{ route('admin.productos.index') }}" class="hover:text-cyan-700">Productos</a></li>
+                        <li><a href="{{ route('admin.proveedores.index') }}" class="hover:text-cyan-700">Proveedores</a></li>
+                        <li><a href="{{ route('admin.clientes.index') }}" class="hover:text-cyan-700">Clientes</a></li>
+                        <li><a href="{{ route('admin.pedidos.index') }}" class="hover:text-cyan-700">Pedidos</a></li>
+                        <li>
+                            <form action="{{ route('admin.logout') }}" method="POST">
+                                @csrf
+                                <button type="submit" class="hover:text-cyan-700">Cerrar sesión</button>
+                            </form>
+                        </li>
+                    @else
+                        <li><a href="{{ route('admin.login') }}" class="hover:text-cyan-700">Acceso administrativo</a></li>
+                    @endauth
                 </ul>
             </div>
         </nav>

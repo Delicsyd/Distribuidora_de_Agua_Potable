@@ -1,120 +1,80 @@
+@extends('layouts.admin')
 
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registrar producto</title>
-</head>
-<body>
+@section('title', 'Registrar producto')
 
-    <h1>Registrar producto</h1>
-
-    <a href="{{ route('admin.productos.index') }}">Volver a productos</a>
+@section('content')
+<div class="bg-white rounded shadow-sm p-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h2 mb-0">Registrar producto</h1>
+        <a class="btn btn-outline-secondary" href="{{ route('admin.productos.index') }}">Volver</a>
+    </div>
 
     @if ($errors->any())
-        @foreach ($errors->all() as $error)
-            <p style="color:red">{{ $error }}</p>
-        @endforeach
+        <div class="alert alert-danger">
+            @foreach ($errors->all() as $error)
+                <p class="mb-1">{{ $error }}</p>
+            @endforeach
+        </div>
     @endif
-
     @if (session('error'))
-        <p style="color:red">{{ session('error') }}</p>
+        <div class="alert alert-danger">{{ session('error') }}</div>
     @endif
 
-    <form action="{{ route('admin.productos.store') }}"
-          method="POST"
-          enctype="multipart/form-data">
-
+    <form action="{{ route('admin.productos.store') }}" method="POST" enctype="multipart/form-data">
         @csrf
-
-        <p>
-            <label>Nombre:</label>
-            <input type="text" name="nombre" value="{{ old('nombre') }}" required>
-        </p>
-
-        <p>
-            <label>Descripción:</label>
-            <textarea name="descripcion">{{ old('descripcion') }}</textarea>
-        </p>
-
-        <p>
-            <label>Categoría:</label>
-            <select name="categoria_id" required>
-                <option value="">Seleccionar</option>
-                @foreach ($categorias as $categoria)
-                    <option value="{{ $categoria['id'] }}">
-                        {{ $categoria['nombre'] }}
-                    </option>
-                @endforeach
-            </select>
-        </p>
-
-        <p>
-            <label>Presentación:</label>
-            <select name="presentacion_id" required>
-                <option value="">Seleccionar</option>
-                @foreach ($presentaciones as $presentacion)
-                    <option value="{{ $presentacion['id'] }}">
-                        {{ $presentacion['nombre'] }}
-                    </option>
-                @endforeach
-            </select>
-        </p>
-
-        <p>
-            <label>Marca:</label>
-            <select name="marca_id" required>
-                <option value="">Seleccionar</option>
-                @foreach ($marcas as $marca)
-                    <option value="{{ $marca['id'] }}">
-                        {{ $marca['nombre'] }}
-                    </option>
-                @endforeach
-            </select>
-        </p>
-
-        <p>
-            <label>Precio:</label>
-            <input type="number" name="precio" step="0.01" min="0" required>
-        </p>
-
-        <p>
-            <label>Existencia:</label>
-            <input type="number" name="existencia" min="0" value="0">
-        </p>
-
-        <p>
-            <label>Descuento:</label>
-            <input type="number" name="descuento" step="0.01" min="0" value="0">
-        </p>
-
-        <p>
-            <label>Imagen principal:</label>
-            <input type="file" name="imagen" accept="image/*">
-        </p>
-
-        <p>
-            <label>Imagen secundaria:</label>
-            <input type="file" name="imagen_secundaria" accept="image/*">
-        </p>
-
-        <p>
-            <label>Imagen terciaria:</label>
-            <input type="file" name="imagen_terciaria" accept="image/*">
-        </p>
-
-        <p>
-            <label>Estado:</label>
-            <select name="estado">
-                <option value="1">Activo</option>
-                <option value="0">Inactivo</option>
-            </select>
-        </p>
-
-        <button type="submit">Guardar producto</button>
-
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label class="form-label" for="nombre">Nombre</label>
+                <input class="form-control" id="nombre" name="nombre" value="{{ old('nombre') }}" required>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" for="precio">Precio</label>
+                <input class="form-control" id="precio" type="number" step="0.01" min="0" name="precio" value="{{ old('precio') }}" required>
+            </div>
+            <div class="col-12">
+                <label class="form-label" for="descripcion">Descripción</label>
+                <textarea class="form-control" id="descripcion" name="descripcion">{{ old('descripcion') }}</textarea>
+            </div>
+            @foreach ([
+                ['label' => 'Categoría', 'field' => 'categoria_id', 'options' => $categorias],
+                ['label' => 'Presentación', 'field' => 'presentacion_id', 'options' => $presentaciones],
+                ['label' => 'Marca', 'field' => 'marca_id', 'options' => $marcas],
+            ] as $select)
+                <div class="col-md-4">
+                    <label class="form-label" for="{{ $select['field'] }}">{{ $select['label'] }}</label>
+                    <select class="form-select" id="{{ $select['field'] }}" name="{{ $select['field'] }}" required>
+                        <option value="">Seleccionar</option>
+                        @foreach ($select['options'] as $option)
+                            <option value="{{ $option['id'] }}" @selected((string) old($select['field']) === (string) $option['id'])>
+                                {{ $option['nombre'] }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            @endforeach
+            <div class="col-md-4">
+                <label class="form-label" for="existencia">Existencia</label>
+                <input class="form-control" id="existencia" type="number" min="0" name="existencia" value="{{ old('existencia', 0) }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="descuento">Descuento</label>
+                <input class="form-control" id="descuento" type="number" step="0.01" min="0" name="descuento" value="{{ old('descuento', 0) }}">
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" for="estado">Estado</label>
+                <select class="form-select" id="estado" name="estado">
+                    <option value="1" @selected(old('estado', '1') === '1')>Activo</option>
+                    <option value="0" @selected(old('estado') === '0')>Inactivo</option>
+                </select>
+            </div>
+            @foreach (['imagen' => 'Imagen principal', 'imagen_secundaria' => 'Imagen secundaria', 'imagen_terciaria' => 'Imagen terciaria'] as $field => $label)
+                <div class="col-md-4">
+                    <label class="form-label" for="{{ $field }}">{{ $label }}</label>
+                    <input class="form-control" id="{{ $field }}" type="file" name="{{ $field }}" accept="image/*">
+                </div>
+            @endforeach
+        </div>
+        <button class="btn btn-primary mt-4" type="submit">Guardar producto</button>
     </form>
-
-</body>
-</html>
+</div>
+@endsection

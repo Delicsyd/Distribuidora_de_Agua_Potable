@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Administrador;
+use App\Models\Rol;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -22,7 +24,8 @@ class AdminResourcePasswordTest extends TestCase
             ]]);
         });
 
-        $createResponse = $this->withSession(['api_admin_token' => 'test-token'])
+        $createResponse = $this->actingAs($this->admin(), 'admin')
+            ->withSession(['api_admin_token' => 'test-token'])
             ->get('/admin/administradores/crear')
             ->assertOk();
         $createHtml = $createResponse->getContent();
@@ -35,7 +38,8 @@ class AdminResourcePasswordTest extends TestCase
             $createHtml
         );
 
-        $editResponse = $this->withSession(['api_admin_token' => 'test-token'])
+        $editResponse = $this->actingAs($this->admin(), 'admin')
+            ->withSession(['api_admin_token' => 'test-token'])
             ->get('/admin/administradores/7/editar')
             ->assertOk()
             ->assertSee('Nueva contraseña')
@@ -58,7 +62,8 @@ class AdminResourcePasswordTest extends TestCase
             '*' => Http::response(['data' => []], 200),
         ]);
 
-        $this->withSession(['api_admin_token' => 'test-token'])
+        $this->actingAs($this->admin(), 'admin')
+            ->withSession(['api_admin_token' => 'test-token'])
             ->put('/admin/administradores/7', [
                 'nombres' => 'Ana actualizada',
                 'contraseña' => '',
@@ -86,6 +91,7 @@ class AdminResourcePasswordTest extends TestCase
         ]);
 
         $this->from('/admin/administradores/crear')
+            ->actingAs($this->admin(), 'admin')
             ->withSession(['api_admin_token' => 'test-token'])
             ->post('/admin/administradores', [
                 'contraseña' => 'Secreta123',
@@ -95,5 +101,19 @@ class AdminResourcePasswordTest extends TestCase
             ->assertSessionHasErrors('contraseña')
             ->assertSessionMissing('_old_input.contraseña')
             ->assertSessionMissing('_old_input.contraseña_confirmation');
+    }
+
+    private function admin(): Administrador
+    {
+        $admin = new Administrador([
+            'rol_id' => 1,
+            'estado' => '1',
+        ]);
+        $admin->setRelation('rol', new Rol([
+            'nombre' => 'Administrador',
+            'estado' => true,
+        ]));
+
+        return $admin;
     }
 }

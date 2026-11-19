@@ -69,6 +69,18 @@ Configura `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET
 
 Para comprobar la conexión manualmente, abre `/prueba-cloudinary` y sube una imagen. Si cambias las credenciales mientras la aplicación está ejecutándose, limpia la configuración en caché con `php artisan config:clear`.
 
+## Acceso administrativo y catálogo
+
+El panel y las operaciones administrativas de la API requieren una cuenta activa con el rol activo `Administrador`. Para crear la primera cuenta, la base debe tener ese rol y no debe contener administradores. Ejecuta `php artisan admin:create-first`; el comando solicita los datos de forma interactiva, hashea la contraseña y no crea roles.
+
+El catálogo público usa `GET /api/catalogo/productos` y `GET /api/catalogo/productos/{id}`. Las consultas públicas muestran productos activos sin token. Las rutas CRUD administrativas requieren un token.
+
+La [actividad 3.7](cliente-laravel/README.md) se ejecuta desde `cliente-laravel` en el puerto 8001. Su `API_BASE_URL` apunta a `http://127.0.0.1:8000/api`. Usa el panel de ese cliente para editar las imágenes.
+
+Si abres el panel web original desde `php artisan serve` en Windows, pon en `API_ADMIN_URL` la URL de otra instancia de la API. Por ejemplo, con XAMPP y esta carpeta en `htdocs`, usa `http://127.0.0.1/Distribuidora_de_Agua_Potable/public/api`. El servidor integrado requiere otra instancia para atender las solicitudes HTTP que envía el panel.
+
+El acceso de clientes con Google se inicia desde `/cliente/login`. Google debe tener registrada como URI de redirección la URL exacta de `GOOGLE_REDIRECT_URI` (por ejemplo, `http://127.0.0.1:8000/auth/google/callback`). Ejecuta `php artisan migrate` para agregar `google_id` y permitir teléfono nulo solo para nuevas cuentas OAuth; la migración conserva los datos y teléfonos actuales.
+
 ## API REST administrativa
 
 La aplicación está desarrollada en **PHP 8.2 o superior** con el framework **Laravel 12**. La API REST reutiliza los modelos y la conexión a la base de datos configurada en `.env`; verifica que `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` apunten a la misma base de datos del proyecto.
@@ -82,6 +94,8 @@ php artisan serve
 ```
 
 La colección Postman está en [`postman/Distribuidora_Agua_Potable.postman_collection.json`](postman/Distribuidora_Agua_Potable.postman_collection.json) y el entorno de ejemplo en [`postman/Local.postman_environment.json`](postman/Local.postman_environment.json). Impórtalos en Postman, selecciona el entorno **Distribuidora Agua Potable - Local** y ejecuta la colección completa en orden con un retraso de **1100 ms** entre solicitudes (la API limita las solicitudes a 60 por minuto). Los cuerpos JSON incluyen los datos de muestra; la colección crea primero los registros relacionados y los elimina al final. Para repetir la ejecución, vuelve a ejecutar la colección completa.
+
+Para autenticar las operaciones administrativas, envía `POST /api/login` con `usuario` y `contraseña` de un administrador activo que tenga el rol activo `Administrador`. Envía el token recibido en las solicitudes protegidas con `Authorization: Bearer <token>`. Las cuentas inactivas y otros roles no reciben tokens. El catálogo público en `/api/catalogo/productos` no requiere token.
 
 Todos los recursos tienen operaciones `GET` (listado y consulta por ID), `POST` (crear), `PUT` (actualización parcial con los campos enviados) y `DELETE` (eliminar). Las respuestas usan JSON; los datos inválidos regresan `422` con el detalle en `errors`, y los IDs inexistentes regresan `404`.
 
@@ -107,3 +121,5 @@ Para comprobar la API sin Postman, ejecuta las pruebas CRUD contra la base de da
 ```bash
 php artisan test --filter=ApiCrudTest
 ```
+
+En Windows, si PHPUnit informa que falta el controlador SQLite, habilita `extension=pdo_sqlite` en el `php.ini` usado por PHP CLI y abre una terminal nueva antes de ejecutar las pruebas.

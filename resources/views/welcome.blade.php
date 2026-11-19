@@ -21,10 +21,10 @@
                 rápida y pensada para el trabajo diario.
             </p>
             <div class="mt-8 flex flex-wrap gap-3">
-                <a href="{{ url('/inicio') }}" class="rounded-lg bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-sm hover:bg-cyan-400">
+                <a href="{{ route('admin.login') }}" class="rounded-lg bg-cyan-500 px-5 py-3 text-sm font-semibold text-slate-950 shadow-sm hover:bg-cyan-400">
                     Entrar al administrador
                 </a>
-                <a href="{{ url('/productos') }}" class="rounded-lg border border-slate-600 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800">
+                <a href="{{ route('catalogo.index') }}" class="rounded-lg border border-slate-600 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800">
                     Ver productos
                 </a>
             </div>
@@ -32,13 +32,13 @@
         <div class="rounded-2xl border border-slate-700 bg-slate-800 p-6" aria-label="Resumen del panel">
             <p class="text-sm font-medium text-slate-400">Acceso rápido</p>
             <div class="mt-5 space-y-3">
-                <a href="{{ url('/admin/crear') }}" class="flex items-center justify-between rounded-xl bg-slate-700/70 p-4 text-sm font-semibold text-white hover:bg-slate-700">
-                    <span>Registrar administrador</span><span class="text-cyan-300">→</span>
+                <a href="{{ route('admin.login') }}" class="flex items-center justify-between rounded-xl bg-slate-700/70 p-4 text-sm font-semibold text-white hover:bg-slate-700">
+                    <span>Acceso administrativo</span><span class="text-cyan-300">→</span>
                 </a>
-                <a href="{{ url('/clientes') }}" class="flex items-center justify-between rounded-xl bg-slate-700/70 p-4 text-sm font-semibold text-white hover:bg-slate-700">
-                    <span>Consultar clientes</span><span class="text-cyan-300">→</span>
+                <a href="{{ route('cliente.login') }}" class="flex items-center justify-between rounded-xl bg-slate-700/70 p-4 text-sm font-semibold text-white hover:bg-slate-700">
+                    <span>Acceso de cliente</span><span class="text-cyan-300">→</span>
                 </a>
-                <a href="{{ url('/productos') }}" class="flex items-center justify-between rounded-xl bg-slate-700/70 p-4 text-sm font-semibold text-white hover:bg-slate-700">
+                <a href="{{ route('catalogo.index') }}" class="flex items-center justify-between rounded-xl bg-slate-700/70 p-4 text-sm font-semibold text-white hover:bg-slate-700">
                     <span>Catálogo de productos</span><span class="text-cyan-300">→</span>
                 </a>
             </div>
@@ -67,6 +67,6 @@
 <section class="mt-10 rounded-xl border border-gray-200 bg-white p-8 text-center shadow-sm dark:border-gray-700 dark:bg-gray-800">
     <h2 class="text-2xl font-bold">Conoce nuestro catálogo</h2>
     <p class="mx-auto mt-2 max-w-2xl text-gray-500 dark:text-gray-400">Explora las opciones disponibles y encuentra la presentación ideal para ti.</p>
-    <a href="{{ url('/productos') }}" class="mt-5 inline-block rounded-lg bg-blue-700 px-5 py-3 text-sm font-medium text-white hover:bg-blue-800">Consultar productos</a>
+    <a href="{{ route('catalogo.index') }}" class="mt-5 inline-block rounded-lg bg-blue-700 px-5 py-3 text-sm font-medium text-white hover:bg-blue-800">Consultar productos</a>
 </section>
 @endsection

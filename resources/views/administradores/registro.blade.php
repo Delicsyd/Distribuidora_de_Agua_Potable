@@ -1,4 +1,4 @@
-@extends('plantilla.layout')
+@extends('layouts.admin')
 
 @section('titulo', 'Registro de administrador')
 

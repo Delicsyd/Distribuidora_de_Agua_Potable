@@ -1,5 +1,5 @@
 
-@extends('plantilla.layout')
+@extends('layouts.admin')
 
 @section('titulo', 'Listado de clientes')
 

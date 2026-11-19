@@ -18,12 +18,8 @@
         <div class="card shadow">
             <div class="row g-0">
 
-                <div class="col-md-6">
-                    <img
-                        src="{{ $producto['imagen_catalogo'] ?? 'https://placehold.co/600x400?text=Agua+Potable' }}"
-                        class="img-fluid rounded-start w-100"
-                        alt="{{ $producto['nombre'] }}"
-                        style="height: 400px; object-fit: cover;">
+                <div class="col-md-6 p-3">
+                    @include('catalogo.galeria-producto')
                 </div>
 
                 <div class="col-md-6">

@@ -3,13 +3,16 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\AdminSessionService;
 use App\Services\ApiAdminService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Request;
 
 class ResourceController extends Controller
 {
     protected ApiAdminService $api;
+    protected AdminSessionService $adminSession;
 
     protected array $resourceLabels = [
         'roles' => 'Roles',
@@ -124,9 +127,9 @@ class ResourceController extends Controller
     'apellidos' => ['label' => 'Apellidos', 'type' => 'text', 'required' => true],
     'correo' => ['label' => 'Correo', 'type' => 'email', 'required' => true],
     'contraseña' => ['label' => 'Contraseña', 'type' => 'password', 'required' => true],
-    'telefono' => ['label' => 'Teléfono', 'type' => 'text', 'required' => true],
+    'telefono' => ['label' => 'Teléfono', 'type' => 'text', 'required' => false],
     'imagen' => ['label' => 'Imagen', 'type' => 'file', 'required' => false],
-    'estado' => ['label' => 'Estado', 'type' => 'text', 'required' => true],
+    'estado' => ['label' => 'Estado', 'type' => 'select', 'required' => true, 'options' => [1 => 'Activo', 0 => 'Inactivo']],
 ],
 
 'pedidos' => [
@@ -141,9 +144,10 @@ class ResourceController extends Controller
 ],
     ];
 
-    public function __construct(ApiAdminService $api)
+    public function __construct(ApiAdminService $api, AdminSessionService $adminSession)
     {
         $this->api = $api;
+        $this->adminSession = $adminSession;
     }
 
     public function index(string $resource)
@@ -162,10 +166,15 @@ class ResourceController extends Controller
             return back()->with('error', 'No fue posible consultar ' . $this->label($resource) . '.');
         }
 
+        $records = $respuesta->json('data');
+        if (! is_array($records)) {
+            return back()->with('error', 'La API administrativa devolvió una respuesta no válida.');
+        }
+
         return view('admin.recursos.index', [
             'resource' => $resource,
             'label' => $this->label($resource),
-            'records' => $respuesta->json('data', []),
+            'records' => $records,
             'fields' => $this->indexFields($resource),
         ]);
     }
@@ -180,13 +189,18 @@ class ResourceController extends Controller
             ->route('admin.pedidos.index')
             ->with('error', 'Los pedidos solamente permiten consulta y eliminación.');
     }
-          
+
+        $related = $this->relatedOptions($resource);
+        if ($related instanceof RedirectResponse) {
+            return $related;
+        }
+
         return view('admin.recursos.form', [
             'resource' => $resource,
             'label' => $this->label($resource),
             'mode' => 'create',
             'fields' => $this->fieldDefinitions[$resource] ?? [],
-            'related' => $this->relatedOptions($resource),
+            'related' => $related,
             'record' => [],
         ]);
         
@@ -252,10 +266,16 @@ class ResourceController extends Controller
             return redirect()->route("admin.{$resource}.index")->with('error', 'No fue posible consultar el registro.');
         }
 
+        $record = $respuesta->json('data');
+        if (! is_array($record)) {
+            return redirect()->route("admin.{$resource}.index")
+                ->with('error', 'La API administrativa devolvió una respuesta no válida.');
+        }
+
         return view('admin.recursos.show', [
             'resource' => $resource,
             'label' => $this->label($resource),
-            'record' => $respuesta->json('data', []),
+            'record' => $record,
             'fields' => $this->fieldDefinitions[$resource] ?? [],
         ]);
     }
@@ -281,13 +301,24 @@ class ResourceController extends Controller
             return redirect()->route("admin.{$resource}.index")->with('error', 'No fue posible consultar ' . strtolower($this->label($resource)) . '.');
         }
 
+        $related = $this->relatedOptions($resource);
+        if ($related instanceof RedirectResponse) {
+            return $related;
+        }
+
+        $record = $respuesta->json('data');
+        if (! is_array($record)) {
+            return redirect()->route("admin.{$resource}.index")
+                ->with('error', 'La API administrativa devolvió una respuesta no válida.');
+        }
+
         return view('admin.recursos.form', [
             'resource' => $resource,
             'label' => $this->label($resource),
             'mode' => 'edit',
-            'fields' => $this->fieldDefinitions[$resource] ?? [],
-            'related' => $this->relatedOptions($resource),
-            'record' => $respuesta->json('data', []),
+            'fields' => $this->editFields($resource),
+            'related' => $related,
+            'record' => $record,
         ]);
     }
 
@@ -313,8 +344,10 @@ class ResourceController extends Controller
 
         $datos = $request->except(['_token', '_method']);
 
-        if ($resource === 'administradores' && empty($datos['contraseña'])) {
-            unset($datos['contraseña']);
+        foreach (['contraseña', 'password'] as $passwordField) {
+            if (array_key_exists($passwordField, $datos) && trim((string) $datos[$passwordField]) === '') {
+                unset($datos[$passwordField]);
+            }
         }
      $method = $request->isMethod('patch') ? 'patch' : 'put';
 
@@ -350,7 +383,15 @@ $respuesta = $this->sendRequest($resource, $request, $datos, $method, $id);
         }
 
         if ($respuesta->failed()) {
-            return redirect()->route("admin.{$resource}.index")->with('error', 'No fue posible eliminar ' . strtolower($this->label($resource)) . '.');
+            $message = $respuesta->json('message');
+
+            return redirect()->route("admin.{$resource}.index")
+                ->with(
+                    'error',
+                    is_string($message)
+                        ? $message
+                        : 'No fue posible eliminar ' . strtolower($this->label($resource)) . '.'
+                );
         }
 
         return redirect()->route("admin.{$resource}.index")->with('success', ucfirst($this->label($resource)) . ' eliminado correctamente.');
@@ -367,21 +408,33 @@ $respuesta = $this->sendRequest($resource, $request, $datos, $method, $id);
 
     private function oldInput(string $resource, Request $request): array
     {
-        return $resource === 'administradores'
-            ? $request->except(['contraseña', 'contraseña_confirmation'])
-            : $request->input();
+        return $request->except(['contraseña', 'contraseña_confirmation', 'password']);
     }
 
-    private function logoutAndRedirect()
+    private function editFields(string $resource): array
     {
-        session()->forget('api_admin_token');
+        $fields = $this->fieldDefinitions[$resource] ?? [];
+
+        foreach ($fields as $field => &$configuration) {
+            if ($configuration['type'] === 'password') {
+                $configuration['required'] = false;
+                $configuration['label'] = 'Nueva contraseña';
+            }
+        }
+
+        return $fields;
+    }
+
+    private function logoutAndRedirect(): RedirectResponse
+    {
+        $this->adminSession->logout(request());
 
         return redirect()->route('admin.login');
     }
 
     private function isUnauthorized($respuesta): bool
     {
-        return $respuesta->status() === 401 || $respuesta->unauthorized();
+        return in_array($respuesta->status(), [401, 403], true) || $respuesta->unauthorized();
     }
 
     private function label(string $resource): string
@@ -389,7 +442,7 @@ $respuesta = $this->sendRequest($resource, $request, $datos, $method, $id);
         return $this->resourceLabels[$resource] ?? ucfirst(str_replace('-', ' ', $resource));
     }
 
-    private function relatedOptions(string $resource): array
+    private function relatedOptions(string $resource): array|RedirectResponse
     {
         $map = ['pedidos' => [
     'clientes' => 'clientes',
@@ -406,7 +459,18 @@ $respuesta = $this->sendRequest($resource, $request, $datos, $method, $id);
 
         foreach ($map[$resource] ?? [] as $key => $apiResource) {
             $respuesta = $this->api->get($apiResource);
-            $result[$key] = $respuesta->successful() ? ($respuesta->json('data', [])) : [];
+
+            if ($this->isUnauthorized($respuesta)) {
+                return $this->logoutAndRedirect();
+            }
+
+            $options = $respuesta->json('data');
+            if (! $respuesta->successful() || ! is_array($options)) {
+                return redirect()->route("admin.{$resource}.index")
+                    ->with('error', 'No fue posible cargar las opciones relacionadas.');
+            }
+
+            $result[$key] = $options;
         }
 
         return $result;

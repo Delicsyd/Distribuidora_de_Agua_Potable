@@ -3,17 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\AdminSessionService;
 use App\Services\ApiAdminService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Http\Request;
 
 class ProductoController extends Controller
 {
     protected $api;
+    protected AdminSessionService $adminSession;
 
-    public function __construct(ApiAdminService $api)
+    public function __construct(ApiAdminService $api, AdminSessionService $adminSession)
     {
         $this->api = $api;
+        $this->adminSession = $adminSession;
     }
 
     public function index()
@@ -24,10 +28,8 @@ class ProductoController extends Controller
 
         $respuesta = $this->api->get('productos');
 
-        if ($respuesta->unauthorized()) {
-            session()->forget('api_admin_token');
-
-            return redirect()->route('admin.login');
+        if ($this->isUnauthorized($respuesta)) {
+            return $this->logoutAndRedirect();
         }
 
         if ($respuesta->failed()) {
@@ -50,10 +52,8 @@ class ProductoController extends Controller
 
     $respuesta = $this->api->get('productos', $id);
 
-    if ($respuesta->unauthorized()) {
-        session()->forget('api_admin_token');
-
-        return redirect()->route('admin.login');
+    if ($this->isUnauthorized($respuesta)) {
+        return $this->logoutAndRedirect();
     }
 
     if ($respuesta->failed()) {
@@ -73,15 +73,12 @@ class ProductoController extends Controller
             return redirect()->route('admin.login');
         }
 
-        $categorias = $this->api->get('categorias')->json('data', []);
-        $presentaciones = $this->api->get('presentaciones')->json('data', []);
-        $marcas = $this->api->get('marcas')->json('data', []);
+        $options = $this->productOptions();
+        if ($options instanceof RedirectResponse) {
+            return $options;
+        }
 
-        return view('admin.productos.create', compact(
-            'categorias',
-            'presentaciones',
-            'marcas'
-        ));
+        return view('admin.productos.create', $options);
     }
 public function edit($id)
 {
@@ -91,9 +88,8 @@ public function edit($id)
 
     $respuesta = $this->api->get('productos', $id);
 
-    if ($respuesta->unauthorized()) {
-        session()->forget('api_admin_token');
-        return redirect()->route('admin.login');
+    if ($this->isUnauthorized($respuesta)) {
+        return $this->logoutAndRedirect();
     }
 
     if ($respuesta->failed()) {
@@ -104,16 +100,12 @@ public function edit($id)
 
     $producto = $respuesta->json('data');
 
-    $categorias = $this->api->get('categorias')->json('data', []);
-    $presentaciones = $this->api->get('presentaciones')->json('data', []);
-    $marcas = $this->api->get('marcas')->json('data', []);
+    $options = $this->productOptions();
+    if ($options instanceof RedirectResponse) {
+        return $options;
+    }
 
-    return view('admin.productos.edit', compact(
-        'producto',
-        'categorias',
-        'presentaciones',
-        'marcas'
-    ));
+    return view('admin.productos.edit', array_merge($options, compact('producto')));
 }
     public function store(Request $request)
     {
@@ -127,10 +119,8 @@ public function edit($id)
             ? $this->api->postConImagenes('productos', $datos)
             : $this->api->post('productos', $datos);
 
-        if ($respuesta->unauthorized()) {
-            session()->forget('api_admin_token');
-
-            return redirect()->route('admin.login');
+        if ($this->isUnauthorized($respuesta)) {
+            return $this->logoutAndRedirect();
         }
 
         if ($respuesta->status() === 422) {
@@ -160,9 +150,8 @@ public function edit($id)
         ? $this->api->putConImagenes('productos', $id, $datos)
         : $this->api->put('productos', $id, $datos);
 
-    if ($respuesta->unauthorized()) {
-        session()->forget('api_admin_token');
-        return redirect()->route('admin.login');
+    if ($this->isUnauthorized($respuesta)) {
+        return $this->logoutAndRedirect();
     }
 
     if ($respuesta->status() === 422) {
@@ -189,9 +178,8 @@ public function destroy($id)
 
     $respuesta = $this->api->delete('productos', $id);
 
-    if ($respuesta->unauthorized()) {
-        session()->forget('api_admin_token');
-        return redirect()->route('admin.login');
+    if ($this->isUnauthorized($respuesta)) {
+        return $this->logoutAndRedirect();
     }
 
     if ($respuesta->failed()) {
@@ -210,5 +198,44 @@ public function destroy($id)
         return collect($datos)->contains(
             fn ($value) => $value instanceof UploadedFile
         );
+    }
+
+    private function productOptions(): array|RedirectResponse
+    {
+        $options = [];
+
+        foreach ([
+            'categorias' => 'categorias',
+            'presentaciones' => 'presentaciones',
+            'marcas' => 'marcas',
+        ] as $key => $resource) {
+            $response = $this->api->get($resource);
+
+            if ($this->isUnauthorized($response)) {
+                return $this->logoutAndRedirect();
+            }
+
+            $records = $response->json('data');
+            if (! $response->successful() || ! is_array($records)) {
+                return redirect()->route('admin.productos.index')
+                    ->with('error', 'No fue posible cargar el catálogo de productos relacionado.');
+            }
+
+            $options[$key] = $records;
+        }
+
+        return $options;
+    }
+
+    private function isUnauthorized($response): bool
+    {
+        return in_array($response->status(), [401, 403], true) || $response->unauthorized();
+    }
+
+    private function logoutAndRedirect(): RedirectResponse
+    {
+        $this->adminSession->logout(request());
+
+        return redirect()->route('admin.login');
     }
 }

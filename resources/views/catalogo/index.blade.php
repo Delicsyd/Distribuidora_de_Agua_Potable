@@ -50,6 +50,14 @@
     <header class="encabezado">
         <h1>Distribuidora de Agua Potable</h1>
         <p>Conoce nuestros productos y presentaciones</p>
+        @auth('cliente')
+            <form method="POST" action="{{ route('cliente.logout') }}">
+                @csrf
+                <button class="btn btn-outline-light" type="submit">Cerrar sesión</button>
+            </form>
+        @else
+            <a class="btn btn-outline-light" href="{{ route('cliente.login') }}">Iniciar sesión con Google</a>
+        @endauth
     </header>
 
     <div class="container py-5">

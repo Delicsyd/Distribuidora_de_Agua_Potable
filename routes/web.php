@@ -2,23 +2,8 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\CatalogoController;
-use App\Http\Controllers\AdministradorController;
-use App\Http\Controllers\CategoriaController;
-use App\Http\Controllers\ClienteController;
-use App\Http\Controllers\DireccionController;
-use App\Http\Controllers\EntregaController;
 use App\Http\Controllers\ClimaController;
 use App\Http\Controllers\GeolocalizacionController;
-use App\Http\Controllers\LoginController;
-use App\Http\Controllers\MarcaController;
-use App\Http\Controllers\MetodoPagoController;
-use App\Http\Controllers\PedidoController;
-use App\Http\Controllers\PresentacionController;
-use App\Http\Controllers\ProductoController;
-use App\Http\Controllers\ProductoPedidoController;
-use App\Http\Controllers\RepartidorController;
-use App\Http\Controllers\RolController;
-use App\Http\Controllers\UserController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\TipoCambioController;
 use App\Http\Controllers\Admin\AuthController as AdminAuthController;
@@ -36,20 +21,21 @@ Route::controller(AdminAuthController::class)
 
         Route::get('/login', 'login')->name('login');
 
-        Route::post('/login', 'autenticar')->name('autenticar');
+        Route::post('/login', 'autenticar')
+            ->middleware('throttle:10,1')
+            ->name('autenticar');
 
-        Route::post('/logout', 'logout')->name('logout');
+        Route::post('/logout', 'logout')
+            ->middleware(['auth:admin', 'admin.active'])
+            ->name('logout');
 
         Route::get('/', function () {
-            if (!session()->has('api_admin_token')) {
-                return redirect()->route('admin.login');
-            }
-
             return view('admin.inicio');
-        })->name('inicio');
+        })->middleware(['auth:admin', 'admin.active'])->name('inicio');
 
     });
 
+Route::middleware(['auth:admin', 'admin.active'])->group(function () {
 //CONSULTAR PRODUCTOS MEDIANTE HTTP CLIENT
 Route::get('/admin/productos', [AdminProductoController::class, 'index'])
     ->name('admin.productos.index');
@@ -136,91 +122,91 @@ foreach ([
         return app(AdminResourceController::class)->update($recurso, $request, $id);
     })->whereNumber('id')->name("admin.{$recurso}.patch");
 }
+});
 
-Route::view('/inicio','layouts/app');
-//Route::view('/clientes','/clientes/listado');
-//Route::view('/admin/formulario', 'administradores.registro');
-//Route::post('/admin/listado','administradores/listado');
-//Route::view('/info-producto','/productos/detalle');
+Route::middleware(['auth:admin', 'admin.active'])->group(function () {
+    Route::redirect('/admin/listar', '/admin/administradores')->name('admin.listar');
+    Route::redirect('/admin/crear', '/admin/administradores/crear')->name('admin.crear');
+    Route::get('/admin/editar/{id}', fn (string $id) => redirect()->route(
+        'admin.administradores.edit',
+        $id
+    ))->whereNumber('id')->name('admin.editar');
+    Route::get('/admin/mostrar/{id}', fn (string $id) => redirect()->route(
+        'admin.administradores.show',
+        $id
+    ))->whereNumber('id')->name('admin.mostrar');
 
-Route::controller(AdministradorController::class)->prefix('admin')->name('admin.')->group(function () {
-    Route::get('/listar', 'listar')->name('listar');
-    Route::get('/crear', 'vistaFormulario')->name('crear');
-    Route::post('/guardar', 'registrar')->name('guardar');
-
-    Route::get('/editar/{id}', function (Request $request, string $id) {
-        $request->merge(['id' => $id]);
-
-        return app(AdministradorController::class)->vistaEdicion($request);
-    })->whereNumber('id')->name('editar');
-    Route::get('/editar', 'vistaEdicion')->name('editar.legacy');
-
-    Route::put('/actualizar/{id}', function (Request $request, string $id) {
-        $request->merge(['id' => $id]);
-
-        return app(AdministradorController::class)->actualizar($request);
-    })->whereNumber('id')->name('actualizar');
-    Route::put('/actualizar', 'actualizar')->name('actualizar.legacy');
-
-    Route::get('/mostrar/{id}', function (Request $request, string $id) {
-        $request->merge(['id' => $id]);
-
-        return app(AdministradorController::class)->vistaMostrar($request);
-    })->whereNumber('id')->name('mostrar');
-    Route::get('/mostrar', 'vistaMostrar')->name('mostrar.legacy');
-
-    Route::delete('/borrar/{id}', function (Request $request, string $id) {
-        $request->merge(['id' => $id]);
-
-        return app(AdministradorController::class)->borrar($request);
-    })->whereNumber('id')->name('borrar');
-    Route::delete('/borrar', 'borrar')->name('borrar.legacy');
+    Route::get('/productos', fn () => redirect()->route('admin.productos.index'))
+        ->name('productos.legacy');
+    Route::get('/clientes', fn () => redirect()->route('admin.clientes.index'))
+        ->name('clientes.legacy');
+    Route::get('/pedidos', fn () => redirect()->route('admin.pedidos.index'))
+        ->name('pedidos.legacy');
+    Route::get('/inicio', fn () => redirect()->route('admin.inicio'))
+        ->name('inicio');
+    Route::get('/dashboard', fn () => redirect()->route('admin.inicio'))
+        ->name('dashboard');
 });
 
 foreach ([
-    'categorias' => CategoriaController::class,
-    'clientes' => ClienteController::class,
-    'direcciones' => DireccionController::class,
-    'entregas' => EntregaController::class,
-    'marcas' => MarcaController::class,
-    'metodos-pago' => MetodoPagoController::class,
-    'pedidos' => PedidoController::class,
-    'presentaciones' => PresentacionController::class,
-    'productos' => ProductoController::class,
-    'productos-pedido' => ProductoPedidoController::class,
-    'repartidores' => RepartidorController::class,
-    'roles' => RolController::class,
-    'usuarios' => UserController::class,
-] as $prefijo => $controlador) {
-    Route::controller($controlador)->prefix($prefijo)->name($prefijo.'.')->group(function () use ($controlador) {
-        Route::get('/', 'listar')->name('index');
-        Route::get('/listar', 'listar')->name('listar');
-        Route::get('/crear', 'vistaFormulario')->name('formulario');
-        Route::post('/guardar', 'registrar')->name('guardar');
-        Route::get('/editar/{id}', function (Request $request, string $id) use ($controlador) {
-            $request->merge(['id' => $id]);
-
-            return app($controlador)->vistaEdicion($request);
-        })->whereNumber('id')->name('editar');
-        Route::get('/editar', 'vistaEdicion')->name('editar.legacy');
-        Route::put('/actualizar/{id}', function (Request $request, string $id) use ($controlador) {
-            $request->merge(['id' => $id]);
-
-            return app($controlador)->actualizar($request);
-        })->whereNumber('id')->name('actualizar');
-        Route::put('/actualizar', 'actualizar')->name('actualizar.legacy');
-        Route::get('/mostrar/{id}', function (Request $request, string $id) use ($controlador) {
-            $request->merge(['id' => $id]);
-
-            return app($controlador)->vistaMostrar($request);
+    'categorias',
+    'direcciones',
+    'entregas',
+    'marcas',
+    'metodos-pago',
+    'presentaciones',
+    'productos-pedido',
+    'repartidores',
+    'roles',
+    'usuarios',
+] as $recurso) {
+    Route::middleware(['auth:admin', 'admin.active'])
+        ->prefix($recurso)->name($recurso.'.')->group(function () use ($recurso) {
+        Route::get('/', function () use ($recurso) {
+            return app(AdminResourceController::class)->index($recurso);
+        })->name('index');
+        Route::get('/listar', function () use ($recurso) {
+            return app(AdminResourceController::class)->index($recurso);
+        })->name('listar');
+        Route::get('/mostrar/{id}', function (string $id) use ($recurso) {
+            return app(AdminResourceController::class)->show($recurso, (int) $id);
         })->whereNumber('id')->name('mostrar');
-        Route::get('/mostrar', 'vistaMostrar')->name('mostrar.legacy');
-        Route::delete('/borrar/{id}', function (Request $request, string $id) use ($controlador) {
-            $request->merge(['id' => $id]);
+        Route::get('/mostrar', function (Request $request) use ($recurso) {
+            $id = $request->validate(['id' => ['required', 'integer', 'min:1']])['id'];
 
-            return app($controlador)->borrar($request);
+            return app(AdminResourceController::class)->show($recurso, (int) $id);
+        })->name('mostrar.legacy');
+        Route::delete('/borrar/{id}', function (string $id) use ($recurso) {
+            return app(AdminResourceController::class)->destroy($recurso, (int) $id);
         })->whereNumber('id')->name('borrar');
-        Route::delete('/borrar', 'borrar')->name('borrar.legacy');
+        Route::delete('/borrar', function (Request $request) use ($recurso) {
+            $id = $request->validate(['id' => ['required', 'integer', 'min:1']])['id'];
+
+            return app(AdminResourceController::class)->destroy($recurso, (int) $id);
+        })->name('borrar.legacy');
+
+        Route::get('/crear', function () use ($recurso) {
+            return app(AdminResourceController::class)->create($recurso);
+        })->name('formulario');
+        Route::post('/guardar', function (Request $request) use ($recurso) {
+            return app(AdminResourceController::class)->store($recurso, $request);
+        })->name('guardar');
+        Route::get('/editar/{id}', function (string $id) use ($recurso) {
+            return app(AdminResourceController::class)->edit($recurso, (int) $id);
+        })->whereNumber('id')->name('editar');
+        Route::get('/editar', function (Request $request) use ($recurso) {
+            $id = $request->validate(['id' => ['required', 'integer', 'min:1']])['id'];
+
+            return app(AdminResourceController::class)->edit($recurso, (int) $id);
+        })->name('editar.legacy');
+        Route::put('/actualizar/{id}', function (Request $request, string $id) use ($recurso) {
+            return app(AdminResourceController::class)->update($recurso, $request, (int) $id);
+        })->whereNumber('id')->name('actualizar');
+        Route::put('/actualizar', function (Request $request) use ($recurso) {
+            $id = $request->validate(['id' => ['required', 'integer', 'min:1']])['id'];
+
+            return app(AdminResourceController::class)->update($recurso, $request, (int) $id);
+        })->name('actualizar.legacy');
     });
 }
 
@@ -230,14 +216,20 @@ Route::get('/ubicacion',[GeolocalizacionController::class,'obtenerUbicacion'])->
 Route::get('/clima', [ClimaController::class, 'mostrar'])->name('clima.mostrar');
 Route::get('/tipo-cambio', [TipoCambioController::class, 'mostrar'])->name('tipo-cambio.mostrar');
 
-Route::get('/login',[LoginController::class,'mostrarLogin'])->name('login');
-Route::post('/login',[LoginController::class,'login'])->name('login.procesar');
-Route::post('/logout',[LoginController::class,'logout'])->name('logout');
-Route::get('/dashboard', function () {return view('administrador.dashboard');
-})->middleware('auth:admin');
+Route::get('/login', fn () => redirect()->route('admin.login'))->name('login');
+Route::post('/login', [AdminAuthController::class, 'autenticar'])
+    ->middleware('throttle:10,1')
+    ->name('login.procesar');
+Route::post('/logout', [AdminAuthController::class, 'logout'])
+    ->middleware(['auth:admin', 'admin.active'])
+    ->name('logout');
 
-Route::get('/auth/google',[GoogleController::class,'redirect'])->name('google.login');
-Route::get('/auth/google/callback',[GoogleController::class,'callback'])->name('google.callback');
+Route::get('/cliente/login', [GoogleController::class, 'login'])->name('cliente.login');
+Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('google.login');
+Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('google.callback');
+Route::post('/cliente/logout', [GoogleController::class, 'logout'])
+    ->middleware('auth:cliente')
+    ->name('cliente.logout');
 Route::get('/prueba-laravel', function(){
     return 'Laravel esta funcionando correctamente';
 });
@@ -249,7 +241,7 @@ Route::get('/prueba-cloudinary', function () {
         <input type="file" name="imagen" accept="image/*" required>
         <button type="submit">Subir imagen</button>
     </form>';
-});
+})->middleware(['auth:admin', 'admin.active']);
 
 Route::post('/prueba-cloudinary', function (
     \Illuminate\Http\Request $request
@@ -268,7 +260,7 @@ Route::post('/prueba-cloudinary', function (
         <a href="'.e($url).'" target="_blank" rel="noopener noreferrer">'.e($url).'</a>',
         200
     );
-});
+})->middleware(['auth:admin', 'admin.active']);
 
 Route::get('/catalogo', [CatalogoController::class, 'index'])->name('catalogo.index');
 

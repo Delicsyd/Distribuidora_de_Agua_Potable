@@ -12,17 +12,17 @@
     <a class="visually-hidden-focusable skip-link" href="#main-content">Saltar al contenido</a>
 
     <header>
-        <nav class="navbar navbar-expand-lg navbar-dark site-navbar" aria-label="Navegación principal">
+        <nav class="navbar navbar-expand-xl navbar-dark site-navbar" aria-label="Navegación principal">
             <div class="container">
                 <a class="navbar-brand" href="{{ route('home') }}">
                     <span class="brand-mark" aria-hidden="true"></span>
                     <span>Distribuidora de Agua Potable</span>
                 </a>
-                <a @class(['nav-link d-inline-flex align-items-center gap-2 order-lg-1 flex-shrink-0', 'active' => request()->routeIs('cart.*')])
+                <a @class(['nav-link d-inline-flex align-items-center gap-2 order-xl-1 flex-shrink-0', 'active' => request()->routeIs('cart.*')])
                     href="{{ route('cart.index') }}" @if (request()->routeIs('cart.index')) aria-current="page" @endif>
                     <span aria-hidden="true">&#128722;</span>
-                    <span class="d-none d-lg-inline">Carrito</span>
-                    <span class="visually-hidden d-lg-none">Carrito</span>
+                    <span class="d-none d-xl-inline">Carrito</span>
+                    <span class="visually-hidden d-xl-none">Carrito</span>
                     <span class="badge rounded-pill text-bg-light" data-cart-count>{{ array_sum(session('cart', [])) }}</span>
                     <span class="visually-hidden">unidades</span>
                 </a>
@@ -39,13 +39,34 @@
                 </button>
 
                 <div class="collapse navbar-collapse" id="publicNavbar">
-                    <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-1">
+                    <ul class="navbar-nav ms-auto align-items-xl-center gap-xl-1">
                         @foreach (['home' => 'Inicio', 'about' => 'Nosotros', 'catalog.index' => 'Catálogo', 'contact' => 'Contacto'] as $route => $label)
                             <li class="nav-item">
                                 <a @class(['nav-link', 'active' => request()->routeIs($route === 'catalog.index' ? 'catalog.*' : $route)])
                                     href="{{ route($route) }}" @if (request()->routeIs($route)) aria-current="page" @endif>{{ $label }}</a>
                             </li>
                         @endforeach
+                        <li class="nav-item dropdown">
+                            @php($clienteAutenticado = session()->has('api_customer_token'))
+                            <button @class(['nav-link dropdown-toggle', 'active' => request()->routeIs('cliente.*')])
+                                type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                {{ $clienteAutenticado ? \Illuminate\Support\Str::limit(session('api_customer_profile.nombres') ?? 'Mi cuenta', 20) : 'Mi cuenta' }}
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-xl-end">
+                                @if ($clienteAutenticado)
+                                    <li><a class="dropdown-item" href="{{ route('cliente.profile') }}">Mi perfil</a></li>
+                                    <li>
+                                        <form method="POST" action="{{ route('cliente.logout') }}">
+                                            @csrf
+                                            <button class="dropdown-item" type="submit">Cerrar sesión de cliente</button>
+                                        </form>
+                                    </li>
+                                @else
+                                    <li><a class="dropdown-item" href="{{ route('cliente.login') }}">Iniciar sesión</a></li>
+                                    <li><a class="dropdown-item" href="{{ route('cliente.register') }}">Crear cuenta</a></li>
+                                @endif
+                            </ul>
+                        </li>
                         @if (session()->has('api_admin_token'))
                             <li class="nav-item dropdown">
                                 <button @class(['nav-link dropdown-toggle', 'active' => request()->routeIs('admin.*')])

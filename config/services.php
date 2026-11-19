@@ -54,7 +54,10 @@ return [
 ],
 
 'api_admin' => [
-    'url' => env('API_ADMIN_URL', 'http://127.0.0.1:8001/api'),
+    'url' => rtrim((string) env(
+        'API_ADMIN_URL',
+        rtrim((string) env('APP_URL', 'http://127.0.0.1:8000'), '/') . '/api'
+    ), '/'),
     'token' => env('API_ADMIN_TOKEN'),
 ],
 

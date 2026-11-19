@@ -2,195 +2,123 @@
 
 namespace Tests\Feature;
 
-use App\Models\Cliente;
-use App\Models\Direccion;
-use App\Services\CloudinaryImageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Hash;
-use Mockery\MockInterface;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class ClienteCrudTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_client_registration_hashes_password_and_lists_the_saved_record(): void
+    protected function setUp(): void
     {
-        $response = $this->post('/clientes/guardar', $this->datosCliente([
-            'estado' => 'inactivo',
-        ]));
+        parent::setUp();
 
-        $response->assertRedirect('/clientes/listar')
-            ->assertSessionHas('status', 'Cliente registrado correctamente.');
-
-        $cliente = Cliente::firstOrFail();
-        $this->assertTrue(Hash::check('Secreta123', $cliente->contraseña));
-        $this->assertFalse($cliente->estado);
-
-        $this->get('/clientes')
-            ->assertOk()
-            ->assertSee('María López')
-            ->assertSee('maria@example.test')
-            ->assertSee('5512345678')
-            ->assertSee('Inactivo')
-            ->assertDontSee($cliente->contraseña);
-
-        $this->get('/clientes/mostrar?id='.$cliente->id)
-            ->assertOk()
-            ->assertDontSee('Contraseña')
-            ->assertDontSee($cliente->contraseña);
-
-        $this->get('/clientes/editar?id='.$cliente->id)
-            ->assertOk()
-            ->assertSee('name="contraseña" value=""', false)
-            ->assertDontSee('Secreta123');
+        $this->authenticateWebAdministrator();
     }
 
-    public function test_duplicate_email_and_invalid_phone_return_errors_without_flashing_password(): void
+    public function test_client_list_detail_and_edit_pages_read_from_the_api(): void
     {
-        Cliente::create([
-            'nombres' => 'María',
-            'apellidos' => 'López',
-            'correo' => 'maria@example.test',
-            'contraseña' => Hash::make('Secreta123'),
-            'telefono' => '5512345678',
-            'estado' => true,
+        $apiUrl = rtrim((string) config('services.api_admin.url'), '/');
+        Http::fake([
+            $apiUrl . '/clientes' => Http::response(['data' => [[
+                'id' => 7,
+                'nombres' => 'María',
+                'apellidos' => 'López',
+                'correo' => 'maria@example.test',
+                'telefono' => '5512345678',
+                'estado' => true,
+            ]]]),
+            $apiUrl . '/clientes/7' => Http::response(['data' => [
+                'id' => 7,
+                'nombres' => 'María',
+                'apellidos' => 'López',
+                'correo' => 'maria@example.test',
+                'contraseña' => '$2y$12$stored-hash',
+                'telefono' => '5512345678',
+                'estado' => true,
+            ]]),
         ]);
 
-        $this->from('/clientes/crear')
-            ->post('/clientes/guardar', $this->datosCliente([
-                'telefono' => '12345',
-            ]))
-            ->assertRedirect('/clientes/crear')
-            ->assertSessionHasErrors('telefono')
-            ->assertSessionMissing('_old_input.contraseña');
+        $this->withSession(['api_admin_token' => 'client-panel-token'])
+            ->get('/admin/clientes')
+            ->assertOk()
+            ->assertSee('María')
+            ->assertSee('maria@example.test');
 
-        $this->from('/clientes/crear')
-            ->post('/clientes/guardar', $this->datosCliente())
-            ->assertRedirect('/clientes/crear')
+        $this->get('/admin/clientes/7')
+            ->assertOk()
+            ->assertSee('María')
+            ->assertDontSee('$2y$12$stored-hash');
+
+        $this->get('/admin/clientes/7/editar')
+            ->assertOk()
+            ->assertSee('name="contraseña"', false)
+            ->assertDontSee('$2y$12$stored-hash');
+
+        Http::assertSent(fn (ClientRequest $request) =>
+            str_starts_with($request->url(), $apiUrl . '/clientes')
+            && $request->hasHeader('Authorization', 'Bearer client-panel-token')
+        );
+    }
+
+    public function test_client_create_update_delete_and_validation_use_api_responses(): void
+    {
+        $apiUrl = rtrim((string) config('services.api_admin.url'), '/');
+        $responseStatus = 200;
+        $responseBody = ['data' => ['id' => 17]];
+        Http::fake(function () use (&$responseStatus, &$responseBody) {
+            return Http::response($responseBody, $responseStatus);
+        });
+
+        $this->withSession(['api_admin_token' => 'client-write-token'])
+            ->post('/admin/clientes', [
+                'nombres' => 'María',
+                'apellidos' => 'López',
+                'correo' => 'maria@example.test',
+                'contraseña' => 'Secreta123',
+                'telefono' => '5512345678',
+                'estado' => '1',
+            ])
+            ->assertRedirect(route('admin.clientes.index'))
+            ->assertSessionHas('success');
+
+        $this->put('/admin/clientes/17', ['nombres' => 'María Elena'])
+            ->assertRedirect(route('admin.clientes.index'));
+        $this->delete('/admin/clientes/17')
+            ->assertRedirect(route('admin.clientes.index'));
+
+        foreach (['POST', 'PUT', 'DELETE'] as $method) {
+            Http::assertSent(fn (ClientRequest $request) =>
+                $request->method() === $method
+                && str_starts_with($request->url(), $apiUrl . '/clientes')
+                && $request->hasHeader('Authorization', 'Bearer client-write-token')
+            );
+        }
+        $this->assertDatabaseCount('clientes', 0);
+
+        $responseStatus = 422;
+        $responseBody = [
+            'errors' => ['correo' => ['El correo ya está registrado.']],
+        ];
+
+        $this->withSession(['api_admin_token' => 'client-write-token'])
+            ->from('/admin/clientes/crear')
+            ->post('/admin/clientes', [
+                'nombres' => 'María',
+                'contraseña' => 'NoDebeGuardarse123',
+            ])
+            ->assertRedirect()
             ->assertSessionHasErrors('correo')
-            ->assertSessionHasInput('nombres', 'María')
             ->assertSessionMissing('_old_input.contraseña');
-
-        $this->assertDatabaseCount('clientes', 1);
     }
 
-    public function test_partial_update_keeps_existing_values_and_photo_when_no_new_photo_is_sent(): void
+    public function test_client_routes_require_an_api_token_even_for_an_authenticated_web_session(): void
     {
-        $cliente = Cliente::create([
-            'nombres' => 'María',
-            'apellidos' => 'López',
-            'correo' => 'maria@example.test',
-            'contraseña' => Hash::make('Secreta123'),
-            'telefono' => '5512345678',
-            'imagen' => 'https://res.cloudinary.com/example/image/upload/perfil.png',
-            'estado' => true,
-        ]);
+        $this->get('/admin/clientes')
+            ->assertRedirect(route('admin.login'));
 
-        $this->put('/clientes/actualizar', [
-            'id' => $cliente->id,
-            'nombres' => 'María Elena',
-        ])->assertRedirect('/clientes/listar')
-            ->assertSessionHas('status', 'Cliente actualizado correctamente.');
-
-        $cliente->refresh();
-        $this->assertSame('María Elena', $cliente->nombres);
-        $this->assertSame('López', $cliente->apellidos);
-        $this->assertSame('maria@example.test', $cliente->correo);
-        $this->assertSame('5512345678', $cliente->telefono);
-        $this->assertSame('https://res.cloudinary.com/example/image/upload/perfil.png', $cliente->imagen);
-        $this->assertTrue(Hash::check('Secreta123', $cliente->contraseña));
-    }
-
-    public function test_profile_photo_is_saved_as_a_cloudinary_url_and_upload_errors_prevent_registration(): void
-    {
-        $url = 'https://res.cloudinary.com/example/image/upload/perfil.png';
-        $this->mock(CloudinaryImageService::class, function (MockInterface $mock) use ($url) {
-            $mock->shouldReceive('subir')
-                ->once()
-                ->with(\Mockery::type(UploadedFile::class), 'distribuidora/clientes')
-                ->andReturn($url);
-        });
-
-        $imagen = UploadedFile::fake()->createWithContent(
-            'perfil.png',
-            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p6sAAAAASUVORK5CYII=')
-        );
-
-        $this->post('/clientes/guardar', $this->datosCliente(['imagen' => $imagen]))
-            ->assertRedirect('/clientes/listar');
-
-        $this->assertSame($url, Cliente::firstOrFail()->imagen);
-        $this->get('/clientes')->assertSee('src="'.$url.'"', false);
-
-        $this->mock(CloudinaryImageService::class, function (MockInterface $mock) {
-            $mock->shouldReceive('subir')
-                ->once()
-                ->andThrow(new \RuntimeException('Cloudinary is unavailable.'));
-        });
-
-        $otraImagen = UploadedFile::fake()->createWithContent(
-            'perfil.png',
-            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p6sAAAAASUVORK5CYII=')
-        );
-
-        $this->from('/clientes/crear')
-            ->post('/clientes/guardar', $this->datosCliente([
-                'correo' => 'otro@example.test',
-                'imagen' => $otraImagen,
-            ]))
-            ->assertRedirect('/clientes/crear')
-            ->assertSessionHasErrors('imagen')
-            ->assertSessionMissing('_old_input.contraseña');
-
-        $this->assertDatabaseCount('clientes', 1);
-    }
-
-    public function test_empty_listing_and_delete_respect_existing_addresses(): void
-    {
-        $this->get('/clientes')
-            ->assertOk()
-            ->assertSee('No hay clientes registrados.');
-
-        $cliente = Cliente::create([
-            'nombres' => 'María',
-            'apellidos' => 'López',
-            'correo' => 'maria@example.test',
-            'contraseña' => Hash::make('Secreta123'),
-            'telefono' => '5512345678',
-            'estado' => true,
-        ]);
-        $cliente->direcciones()->create([
-            'calle' => 'Reforma',
-            'numero' => '10',
-            'colonia' => 'Centro',
-            'ciudad' => 'Ciudad de México',
-            'codigo_postal' => '06000',
-            'estado' => true,
-        ]);
-
-        $this->delete('/clientes/borrar', ['id' => $cliente->id])
-            ->assertRedirect('/clientes/listar')
-            ->assertSessionHas('error');
-        $this->assertDatabaseHas('clientes', ['id' => $cliente->id]);
-
-        Direccion::query()->where('cliente_id', $cliente->id)->delete();
-        $this->delete('/clientes/borrar', ['id' => $cliente->id])
-            ->assertRedirect('/clientes/listar')
-            ->assertSessionHas('status', 'Cliente eliminado correctamente.');
-        $this->assertDatabaseMissing('clientes', ['id' => $cliente->id]);
-    }
-
-    private function datosCliente(array $overrides = []): array
-    {
-        return array_merge([
-            'nombres' => 'María',
-            'apellidos' => 'López',
-            'correo' => 'maria@example.test',
-            'contraseña' => 'Secreta123',
-            'telefono' => '5512345678',
-            'estado' => '1',
-        ], $overrides);
+        Http::assertNothingSent();
     }
 }

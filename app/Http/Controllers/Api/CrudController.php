@@ -19,7 +19,10 @@ use App\Models\Repartidor;
 use App\Models\Rol;
 use App\Models\User;
 use App\Services\CloudinaryImageService;
+use GuzzleHttp\Exception\ConnectException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -117,7 +120,7 @@ class CrudController extends Controller
                 'apellidos' => 'required|string|max:255',
                 'correo' => 'required|email|max:255|unique:clientes,correo',
                 'contraseña' => 'required|string|min:8|max:255',
-                'telefono' => 'required|string|regex:/^[0-9]{10}$/',
+                'telefono' => 'nullable|string|regex:/^[0-9]{10}$/',
                 'imagen' => 'nullable|string|max:255',
                 'estado' => 'sometimes|boolean',
             ],
@@ -276,15 +279,64 @@ class CrudController extends Controller
 
     public function destroy(Request $request, string $id): JsonResponse
     {
-        $record = $this->newModel($request)->newQuery()->find($id);
+        $model = $this->newModel($request);
+        $record = $model->newQuery()->find($id);
 
         if ($record === null) {
             return response()->json(['message' => 'Registro no encontrado.'], 404);
         }
 
-        $record->delete();
+        $resource = explode('.', (string) $request->route()->getName())[1] ?? '';
+        $conflict = $this->deleteConflictMessage($resource, $record);
+        if ($conflict !== null) {
+            return response()->json(['message' => $conflict], 409);
+        }
+
+        try {
+            $record->delete();
+        } catch (QueryException $exception) {
+            report($exception);
+
+            return response()->json([
+                'message' => 'No se puede eliminar el registro porque tiene información relacionada.',
+            ], 409);
+        }
 
         return response()->json(['message' => 'Registro eliminado correctamente.']);
+    }
+
+    private function deleteConflictMessage(string $resource, Model $record): ?string
+    {
+        $dependencies = match ($resource) {
+            'roles' => [
+                ['administradores', 'No se puede eliminar el rol porque está asignado a administradores.'],
+            ],
+            'categorias' => [
+                ['productos', 'No se puede eliminar la categoría porque tiene productos relacionados.'],
+            ],
+            'marcas' => [
+                ['productos', 'No se puede eliminar la marca porque tiene productos relacionados.'],
+            ],
+            'presentaciones' => [
+                ['productos', 'No se puede eliminar la presentación porque tiene productos relacionados.'],
+            ],
+            'productos' => [
+                ['productosPedido', 'No se puede eliminar el producto porque aparece en pedidos.'],
+            ],
+            'clientes' => [
+                ['direcciones', 'No se puede eliminar el cliente porque tiene direcciones o pedidos relacionados.'],
+                ['pedidos', 'No se puede eliminar el cliente porque tiene direcciones o pedidos relacionados.'],
+            ],
+            default => [],
+        };
+
+        foreach ($dependencies as [$relation, $message]) {
+            if ($record->{$relation}()->exists()) {
+                return $message;
+            }
+        }
+
+        return null;
     }
 
     private function newModel(Request $request): Model
@@ -308,8 +360,14 @@ class CrudController extends Controller
         $resource = explode('.', (string) $routeName)[1] ?? '';
         $rules = self::RESOURCES[$resource]['rules'];
 
-        if ($resource === 'administradores' && $updating) {
-            $rules['contraseña'] = 'nullable|string|min:8|max:255|confirmed';
+        if ($updating) {
+            if ($resource === 'administradores') {
+                $rules['contraseña'] = 'nullable|string|min:8|max:255|confirmed';
+            } elseif ($resource === 'clientes') {
+                $rules['contraseña'] = 'nullable|string|min:8|max:255';
+            } elseif ($resource === 'usuarios') {
+                $rules['password'] = 'nullable|string|min:8|max:255';
+            }
         }
 
         foreach (self::IMAGE_FIELDS[$resource] ?? [] as $campo) {
@@ -361,6 +419,13 @@ class CrudController extends Controller
             if ($updating && (($data['contraseña'] ?? null) === null || $data['contraseña'] === '')) {
                 unset($data['contraseña']);
             }
+        } elseif ($updating) {
+            $passwordField = $resource === 'clientes' ? 'contraseña' : 'password';
+
+            if (in_array($resource, ['clientes', 'usuarios'], true)
+                && (($data[$passwordField] ?? null) === null || $data[$passwordField] === '')) {
+                unset($data[$passwordField]);
+            }
         }
 
         return $data;
@@ -375,10 +440,16 @@ class CrudController extends Controller
 
         foreach (self::IMAGE_FIELDS[$resource] ?? [] as $campo) {
             if ($request->hasFile($campo)) {
-                $data[$campo] = $servicio->subir(
-                    $request->file($campo),
-                    $carpeta
-                );
+                try {
+                    $data[$campo] = $servicio->subir($request->file($campo), $carpeta);
+                } catch (ConnectException $exception) {
+                    report($exception);
+
+                    throw new HttpResponseException(response()->json([
+                        'code' => 'image_storage_unavailable',
+                        'message' => 'No fue posible conectar con el servicio de imágenes.',
+                    ], 503));
+                }
             }
         }
 
