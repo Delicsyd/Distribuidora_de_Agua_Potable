@@ -96,14 +96,7 @@ En una edición con archivos de imagen, la solicitud de transporte usa `POST` mu
 
 Las imágenes se editan en **Administración → Productos → Editar** del cliente en el puerto 8001. Carga un JPEG, PNG o WebP para cada campo, o introduce una URL pública directa a la imagen. El servidor de la API sube los archivos a Cloudinary y guarda las URLs HTTPS. En la instalación de Windows verificada, prepara archivos de menos de 2 MB cada uno. Después de guardar, confirma que las tres URLs devuelvan HTTP 200 y contenido de imagen.
 
-| Producto | Fotos pendientes |
-| --- | --- |
-| 2 · Agua Clara Garrafón | Principal, secundaria y terciaria autorizadas. |
-| 3 · Fuente Azul 1L | Principal, secundaria y terciaria autorizadas. |
-| 6 · Agua Prueba API Actualizada2 | Tres fotos autorizadas para sustituir los enlaces de prueba. |
-| 8 · Agua en botella CAÑO | Principal autorizada de mejor resolución. La actual es una miniatura de 64 × 64. |
-
-## Archivos para el profesor
+## Referencia del código
 
 - [Rutas web](routes/web.php), con [rutas públicas](routes/public.php) y [rutas administrativas](routes/admin.php).
 - [Controlador del catálogo](app/Http/Controllers/CatalogController.php).
@@ -121,22 +114,22 @@ Graba a **1280 × 720 o más**. El guion dura **4 minutos y 30 segundos**.
 | --- | --- |
 | 0:00–0:45 | Identifica `cliente-laravel`, la API en 8000 y el cliente en 8001. Desde el cliente ejecuta `php artisan config:show database` y muestra la conexión nula y la lista vacía. |
 | 0:45–1:25 | Recorre Inicio, Nosotros, Contacto y Catálogo desde el menú. |
-| 1:25–2:30 | Abre el catálogo real, muestra nombre, descripción y precio. Abre el [detalle del producto 5](http://127.0.0.1:8001/catalogo/5), enseña la existencia y las tres imágenes. |
-| 2:30–3:45 | Abre [el JSON del catálogo](http://127.0.0.1:8000/api/catalogo/productos) y [el del producto 5](http://127.0.0.1:8000/api/catalogo/productos/5). Muestra `PublicCatalogService` y su llamada `Http::…->get()`. |
+| 1:25–2:30 | Abre el catálogo, muestra nombre, descripción y precio. Elige un producto activo con tres imágenes y muestra su existencia en el detalle. |
+| 2:30–3:45 | Abre [el JSON del catálogo](http://127.0.0.1:8000/api/catalogo/productos) y el endpoint de detalle del producto elegido. Muestra la llamada HTTP en `PublicCatalogService`. |
 | 3:45–4:30 | Vuelve al catálogo. Muestra el estado de imagen no disponible y abre un detalle inexistente para mostrar el 404. |
 
-En Classroom pega el enlace público del código actualizado y el enlace directo al video. Comprueba ambos en una ventana privada. Los enlaces públicos son pendientes hasta que se publiquen.
+En Classroom pega el enlace público del código actualizado y el enlace directo al video. Comprueba ambos en una ventana privada.
 
 ## Guion de video de la actividad administrativa
 
-Graba a **1280 × 720 o más**, con un máximo de **5 minutos**. Usa registros y una cuenta de demostración para las operaciones de escritura.
+Graba a **1280 × 720 o más**, con un máximo de **5 minutos**. Usa una cuenta autorizada y datos destinados a la grabación para las operaciones de escritura.
 
 | Tiempo | Demostración |
 | --- | --- |
 | 0:00–0:35 | Muestra los puertos 8000 y 8001, la URL base de la API y `php artisan config:show database` desde el cliente. |
 | 0:35–1:10 | Navega al catálogo y abre un producto. Muestra el precio, la existencia y las tres imágenes. Abre el endpoint público de la API y enseña el `get()` de `PublicCatalogService`. |
 | 1:10–1:50 | Intenta acceder al panel como visitante, inicia sesión y muestra la confirmación de emisión del token. Enseña `withToken()` y la validación con `/api/me` en el código. Mantén oculto el valor del token. |
-| 1:50–4:15 | Lista, crea, consulta, edita y elimina un registro de prueba de cada módulo requerido. Para demostrar `PATCH`, cambia el estado de un producto de prueba desde su detalle. En Pedidos, lista, consulta y elimina un pedido de prueba. |
+| 1:50–4:15 | Lista, crea, consulta, edita y elimina un registro de cada módulo. Usa para estas operaciones solo los registros destinados a la grabación. Demuestra `PATCH` cambiando el estado de un producto y muestra el listado, detalle y eliminación de un pedido. |
 | 4:15–4:50 | Cierra sesión e intenta acceder de nuevo a una página administrativa. Resume los cinco métodos y muestra los archivos de entrega. |
 
 En Classroom pega directamente el enlace público del repositorio o carpeta con esta versión y el enlace público del video. Para la actividad administrativa, agrega enlaces directos a los controladores y al archivo de rutas si se solicitan por separado. Comprueba que ambos enlaces se puedan abrir en una ventana privada.
