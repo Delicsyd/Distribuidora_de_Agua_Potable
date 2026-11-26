@@ -230,38 +230,6 @@ Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name
 Route::post('/cliente/logout', [GoogleController::class, 'logout'])
     ->middleware('auth:cliente')
     ->name('cliente.logout');
-Route::get('/prueba-laravel', function(){
-    return 'Laravel esta funcionando correctamente';
-});
-Route::get('/prueba-cloudinary', function () {
-    return '
-    <h2>Prueba de almacenamiento con Cloudinary</h2>
-    <form method="POST" action="/prueba-cloudinary" enctype="multipart/form-data">
-        '.csrf_field().'
-        <input type="file" name="imagen" accept="image/*" required>
-        <button type="submit">Subir imagen</button>
-    </form>';
-})->middleware(['auth:admin', 'admin.active']);
-
-Route::post('/prueba-cloudinary', function (
-    \Illuminate\Http\Request $request
-) {
-    $request->validate([
-        'imagen' => 'required|image|mimes:jpg,jpeg,png,webp|max:5120',
-    ]);
-
-    $url = app(\App\Services\CloudinaryImageService::class)
-        ->subir($request->file('imagen'));
-
-    return response(
-        '<h2>Imagen subida correctamente</h2>
-        <img src="'.e($url).'" style="max-width:300px">
-        <p>URL pública:</p>
-        <a href="'.e($url).'" target="_blank" rel="noopener noreferrer">'.e($url).'</a>',
-        200
-    );
-})->middleware(['auth:admin', 'admin.active']);
-
 Route::get('/catalogo', [CatalogoController::class, 'index'])->name('catalogo.index');
 
 Route::get('/catalogo/{id}', [CatalogoController::class, 'detalle'])->name('catalogo.detalle');

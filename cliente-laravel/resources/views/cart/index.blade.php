@@ -12,6 +12,9 @@
         @if (session('success'))
             <div class="alert alert-success" role="status">{{ session('success') }}</div>
         @endif
+        @if (session('error'))
+            <div class="alert alert-danger" role="alert">{{ session('error') }}</div>
+        @endif
         @if ($errors->any())
             <div class="alert alert-danger" role="alert">{{ $errors->first() }}</div>
         @endif
@@ -115,6 +118,7 @@
                                     </dd>
                                 </div>
                             </dl>
+                            <a href="{{ route('cliente.orders.confirm') }}" class="btn btn-water w-100 mb-3">Revisar y confirmar pedido</a>
                             <form method="POST" action="{{ route('cart.clear') }}">
                                 @csrf
                                 <button class="btn btn-outline-danger" type="submit">Vaciar carrito</button>

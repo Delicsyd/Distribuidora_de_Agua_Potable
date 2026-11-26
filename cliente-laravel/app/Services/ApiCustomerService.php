@@ -44,15 +44,42 @@ class ApiCustomerService
         return $this->send('POST', 'logout', $token);
     }
 
+    public function paymentMethods(string $token): Response
+    {
+        return $this->send('GET', 'metodos-pago', $token);
+    }
+
+    public function orders(string $token, int $page): Response
+    {
+        return $this->send('GET', 'pedidos?page='.$page, $token);
+    }
+
+    public function order(string $token, string $id): Response
+    {
+        return $this->send('GET', 'pedidos/'.$id, $token);
+    }
+
+    public function createOrder(string $token, array $data, string $key): Response
+    {
+        return $this->send('POST', 'pedidos', $token, $data, headers: ['Idempotency-Key' => $key]);
+    }
+
+    public function cancelOrder(string $token, string $id): Response
+    {
+        return $this->send('POST', 'pedidos/'.$id.'/cancelacion', $token);
+    }
+
     private function send(
         string $method,
         string $path,
         ?string $token = null,
         array $data = [],
         ?UploadedFile $image = null,
+        array $headers = [],
     ): Response {
         $baseUrl = config('services.api.customer_base_url') ?: config('services.api.base_url');
         $client = Http::acceptJson()
+            ->withHeaders($headers)
             ->baseUrl(rtrim((string) $baseUrl, '/').'/clientes')
             ->withoutRedirecting()
             ->connectTimeout(3)

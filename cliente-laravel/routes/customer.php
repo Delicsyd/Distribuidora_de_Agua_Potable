@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerOrderController;
 use App\Http\Middleware\RequireCustomerToken;
 use Illuminate\Support\Facades\Route;
 
@@ -16,5 +17,10 @@ Route::prefix('cliente')->name('cliente.')->controller(CustomerController::class
         Route::patch('/perfil', 'update')->block()->name('profile.update');
         Route::post('/perfil/imagen', 'updateImage')->block(35)->name('profile.image');
         Route::put('/perfil/contrasena', 'updatePassword')->block()->name('password.update');
+        Route::get('/pedidos/confirmar', [CustomerOrderController::class, 'confirm'])->block(25, 30)->name('orders.confirm');
+        Route::post('/pedidos', [CustomerOrderController::class, 'store'])->block(25, 30)->name('orders.store');
+        Route::get('/pedidos', [CustomerOrderController::class, 'index'])->block(20, 30)->name('orders.index');
+        Route::get('/pedidos/{id}', [CustomerOrderController::class, 'show'])->whereNumber('id')->block(20, 30)->name('orders.show');
+        Route::post('/pedidos/{id}/cancelacion', [CustomerOrderController::class, 'cancel'])->whereNumber('id')->block(20)->name('orders.cancel');
     });
 });

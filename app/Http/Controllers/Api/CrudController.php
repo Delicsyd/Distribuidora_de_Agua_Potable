@@ -25,6 +25,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -234,7 +235,12 @@ class CrudController extends Controller
             return $data;
         }
 
-     $record = $model->newQuery()->create($this->prepareData($data, $request));
+        $prepared = null;
+        $record = $this->writeOrderRelation($model, null, $data, function () use ($model, $data, $request, &$prepared) {
+            $prepared ??= $this->prepareData($data, $request);
+
+            return $model->newQuery()->create($prepared);
+        });
 
         return response()->json(['data' => $record], 201);
     }
@@ -271,8 +277,13 @@ class CrudController extends Controller
             ], 422);
         }
 
-        $record->fill($this->prepareData($data, $request));
-        $record->save();
+        $prepared = null;
+        $record = $this->writeOrderRelation($model, $record, $data, function (Model $current) use ($data, $request, &$prepared) {
+            $prepared ??= $this->prepareData($data, $request);
+            $current->fill($prepared)->save();
+
+            return $current;
+        });
 
         return response()->json(['data' => $record->refresh()]);
     }
@@ -293,7 +304,7 @@ class CrudController extends Controller
         }
 
         try {
-            $record->delete();
+            $this->writeOrderRelation($model, $record, [], fn (Model $current) => $current->delete(), deleting: true);
         } catch (QueryException $exception) {
             report($exception);
 
@@ -303,6 +314,30 @@ class CrudController extends Controller
         }
 
         return response()->json(['message' => 'Registro eliminado correctamente.']);
+    }
+
+    private function writeOrderRelation(Model $model, ?Model $record, array $data, callable $write, bool $deleting = false): mixed
+    {
+        if (! $model instanceof ProductoPedido && ! $model instanceof Entrega) {
+            return $write($record);
+        }
+
+        return DB::transaction(function () use ($model, $record, $data, $write, $deleting) {
+            $current = $record === null ? null : $model->newQuery()->lockForUpdate()->findOrFail($record->getKey());
+            $target = $data['pedido_id'] ?? $current?->pedido_id;
+            $ids = array_unique(array_filter([$target, $current?->pedido_id]));
+            $orders = Pedido::query()->whereKey(array_values($ids))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+
+            if ($model instanceof ProductoPedido) {
+                abort_if($orders->contains(fn (Pedido $order) => $order->estado_pedido !== null),
+                    409, 'No se pueden modificar los renglones de un pedido del checkout.');
+            } elseif (! $deleting) {
+                abort_if($orders->get($target)?->estado_pedido === Pedido::CANCELADO,
+                    409, 'No se puede asignar una entrega a un pedido cancelado.');
+            }
+
+            return $write($current);
+        }, 3);
     }
 
     private function deleteConflictMessage(string $resource, Model $record): ?string

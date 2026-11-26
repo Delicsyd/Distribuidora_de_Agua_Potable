@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CatalogoApiController;
 use App\Http\Controllers\Api\CrudController;
 use App\Http\Controllers\Api\CustomerAccountController;
+use App\Http\Controllers\Api\CustomerOrderController;
 use App\Http\Middleware\RequireCustomerBearer;
 use Illuminate\Support\Facades\Route;
 
@@ -20,6 +21,11 @@ Route::prefix('clientes')->name('api.customer.')->controller(CustomerAccountCont
         Route::post('/perfil/imagen', 'updateImage')->name('profile.image');
         Route::put('/perfil/contrasena', 'updatePassword')->middleware('throttle:10,1')->name('password.update');
         Route::post('/logout', 'logout')->name('logout');
+        Route::post('/pedidos', [CustomerOrderController::class, 'store'])->name('orders.store');
+        Route::get('/pedidos', [CustomerOrderController::class, 'index'])->name('orders.index');
+        Route::get('/pedidos/{id}', [CustomerOrderController::class, 'show'])->whereNumber('id')->name('orders.show');
+        Route::post('/pedidos/{id}/cancelacion', [CustomerOrderController::class, 'cancel'])->whereNumber('id')->name('orders.cancel');
+        Route::get('/metodos-pago', [CustomerOrderController::class, 'paymentMethods'])->name('payment-methods');
     });
 });
 

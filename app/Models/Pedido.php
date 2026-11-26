@@ -6,6 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Pedido extends Model
 {
+    public const CONFIRMADO = 'confirmado';
+
+    public const CANCELADO = 'cancelado';
+
     protected $table = 'pedidos';
 
     protected $fillable = [
@@ -18,6 +22,17 @@ class Pedido extends Model
         'imagen',
         'estado'
     ];
+
+    protected $hidden = ['clave_idempotencia', 'huella_solicitud'];
+
+    protected function casts(): array
+    {
+        return [
+            'inventario_descontado_at' => 'datetime',
+            'inventario_devuelto_at' => 'datetime',
+            'cancelado_at' => 'datetime',
+        ];
+    }
 
     public function cliente()
     {

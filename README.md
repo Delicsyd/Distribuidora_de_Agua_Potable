@@ -67,7 +67,7 @@ The Laravel framework is open-sourced software licensed under the [MIT license](
 
 Configura `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET` en `.env`. Los formularios de productos y clientes aceptan imágenes JPG, PNG o WEBP de hasta 5 MB y las envían a Cloudinary. Al terminar, la página muestra una vista previa y el enlace público devuelto por Cloudinary.
 
-Para comprobar la conexión manualmente, abre `/prueba-cloudinary` y sube una imagen. Si cambias las credenciales mientras la aplicación está ejecutándose, limpia la configuración en caché con `php artisan config:clear`.
+Las imágenes se cargan desde el formulario de producto del panel o desde el perfil del cliente. Si cambias las credenciales, limpia la configuración en caché con `php artisan config:clear`.
 
 ## Acceso administrativo y catálogo
 
@@ -75,7 +75,7 @@ El panel y las operaciones administrativas de la API requieren una cuenta activa
 
 El catálogo público usa `GET /api/catalogo/productos` y `GET /api/catalogo/productos/{id}`. Las consultas públicas muestran productos activos sin token. Las rutas CRUD administrativas requieren un token.
 
-La [actividad 3.7](cliente-laravel/README.md) se ejecuta desde `cliente-laravel` en el puerto 8001. Su `API_BASE_URL` apunta a `http://127.0.0.1:8000/api`. Usa el panel de ese cliente para editar las imágenes.
+El sitio se ejecuta desde `cliente-laravel` con `php artisan serve --port=8001`. Su `API_BASE_URL` apunta a `http://127.0.0.1:8000/api`. El catálogo y el carrito son públicos. Los clientes con sesión pueden confirmar el carrito y consultar el historial en **Mis pedidos**.
 
 Si abres el panel web original desde `php artisan serve` en Windows, pon en `API_ADMIN_URL` la URL de otra instancia de la API. Por ejemplo, con XAMPP y esta carpeta en `htdocs`, usa `http://127.0.0.1/Distribuidora_de_Agua_Potable/public/api`. El servidor integrado requiere otra instancia para atender las solicitudes HTTP que envía el panel.
 
