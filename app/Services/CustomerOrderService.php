@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Cliente;
 use App\Models\MetodoPago;
 use App\Models\Pedido;
+use App\Models\Pago;
 use App\Models\Producto;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -98,7 +99,7 @@ class CustomerOrderService
                 return $order;
             }
 
-            $reason = $this->cancellationReason($order, $order->entregas()->exists());
+            $reason = $this->cancellationReason($order, $order->entregas()->exists(), $order->pago()->first());
             if ($reason !== null) {
                 $this->conflict('order_not_cancellable', $reason);
             }
@@ -115,15 +116,18 @@ class CustomerOrderService
             $order->estado_pedido = Pedido::CANCELADO;
             $order->inventario_devuelto_at = $order->cancelado_at = now();
             $order->save();
+            $order->pago()->whereIn('estado', [Pago::PENDIENTE, Pago::ERROR])->update(['estado' => Pago::CANCELADO]);
 
             return $order;
         }, 3);
     }
 
-    public function cancellationReason(Pedido $order, bool $hasDelivery): ?string
+    public function cancellationReason(Pedido $order, bool $hasDelivery, ?Pago $payment): ?string
     {
         return match (true) {
             $order->estado_pedido === Pedido::CANCELADO => 'El pedido ya está cancelado.',
+            $payment?->estado === Pago::COMPLETADO => 'El pedido ya está pagado.',
+            $payment?->estado === Pago::CAPTURANDO => 'Primero verifica el resultado del pago en PayPal.',
             $hasDelivery => 'El pedido ya tiene una entrega asignada.',
             $order->estado_pedido !== Pedido::CONFIRMADO || $order->inventario_descontado_at === null
                 || $order->inventario_devuelto_at !== null => 'Este pedido no se puede cancelar.',

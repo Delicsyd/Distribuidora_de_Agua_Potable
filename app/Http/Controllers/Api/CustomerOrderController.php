@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Validator;
 
 class CustomerOrderController extends Controller
 {
-    private const DETAILS = ['metodoPago:id,nombre', 'productosPedido.producto:id,nombre'];
+    private const DETAILS = ['metodoPago:id,nombre', 'productosPedido.producto:id,nombre', 'pago'];
 
     public function store(Request $request, CustomerOrderService $service): JsonResponse
     {
@@ -34,14 +34,15 @@ class CustomerOrderController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        return response()->json($request->user()->pedidos()->with('metodoPago:id,nombre')
+        return response()->json($request->user()->pedidos()->with(['metodoPago:id,nombre', 'pago'])
+            ->when($request->boolean('con_pago'), fn ($query) => $query->whereHas('pago'))
             ->orderByDesc('id')->paginate(20));
     }
 
     public function show(Request $request, string $id, CustomerOrderService $service): JsonResponse
     {
         $order = $request->user()->pedidos()->with(self::DETAILS)->withExists('entregas')->findOrFail($id);
-        $reason = $service->cancellationReason($order, $order->entregas_exists);
+        $reason = $service->cancellationReason($order, $order->entregas_exists, $order->pago);
         $order->makeHidden('entregas_exists');
 
         return response()->json(['data' => $order->toArray() + [

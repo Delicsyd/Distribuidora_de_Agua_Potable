@@ -49,9 +49,24 @@ class ApiCustomerService
         return $this->send('GET', 'metodos-pago', $token);
     }
 
-    public function orders(string $token, int $page): Response
+    public function orders(string $token, int $page, bool $withPayment = false): Response
     {
-        return $this->send('GET', 'pedidos?page='.$page, $token);
+        return $this->send('GET', 'pedidos?page='.$page.($withPayment ? '&con_pago=1' : ''), $token);
+    }
+
+    public function startPayment(string $token, string $id): Response
+    {
+        return $this->send('POST', 'pedidos/'.$id.'/pago/paypal', $token, timeout: 25);
+    }
+
+    public function capturePayment(string $token, string $id): Response
+    {
+        return $this->send('POST', 'pedidos/'.$id.'/pago/paypal/capturar', $token, timeout: 35);
+    }
+
+    public function payment(string $token, string $id): Response
+    {
+        return $this->send('GET', 'pedidos/'.$id.'/pago', $token);
     }
 
     public function order(string $token, string $id): Response
@@ -76,6 +91,7 @@ class ApiCustomerService
         array $data = [],
         ?UploadedFile $image = null,
         array $headers = [],
+        ?int $timeout = null,
     ): Response {
         $baseUrl = config('services.api.customer_base_url') ?: config('services.api.base_url');
         $client = Http::acceptJson()
@@ -83,7 +99,7 @@ class ApiCustomerService
             ->baseUrl(rtrim((string) $baseUrl, '/').'/clientes')
             ->withoutRedirecting()
             ->connectTimeout(3)
-            ->timeout($image === null ? 10 : 30);
+            ->timeout($timeout ?? ($image === null ? 10 : 30));
 
         if ($token !== null) {
             $client->withToken($token);

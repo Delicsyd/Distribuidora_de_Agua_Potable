@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\CustomerOrderController;
+use App\Http\Controllers\CustomerPaymentController;
 use App\Http\Middleware\RequireCustomerToken;
 use Illuminate\Support\Facades\Route;
 
@@ -22,5 +23,12 @@ Route::prefix('cliente')->name('cliente.')->controller(CustomerController::class
         Route::get('/pedidos', [CustomerOrderController::class, 'index'])->block(20, 30)->name('orders.index');
         Route::get('/pedidos/{id}', [CustomerOrderController::class, 'show'])->whereNumber('id')->block(20, 30)->name('orders.show');
         Route::post('/pedidos/{id}/cancelacion', [CustomerOrderController::class, 'cancel'])->whereNumber('id')->block(20)->name('orders.cancel');
+        Route::prefix('/pedidos/{id}/pago')->whereNumber('id')->name('payments.')->controller(CustomerPaymentController::class)->group(function () {
+            Route::get('/', 'show')->name('show');
+            Route::post('/paypal', 'start')->block(60, 45)->name('start');
+            Route::get('/retorno', 'returned')->name('return');
+            Route::get('/salida', 'left')->name('left');
+            Route::post('/capturar', 'capture')->block(60, 45)->name('capture');
+        });
     });
 });

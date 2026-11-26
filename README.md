@@ -81,6 +81,22 @@ Si abres el panel web original desde `php artisan serve` en Windows, pon en `API
 
 El acceso de clientes con Google se inicia desde `/cliente/login`. Google debe tener registrada como URI de redirección la URL exacta de `GOOGLE_REDIRECT_URI` (por ejemplo, `http://127.0.0.1:8000/auth/google/callback`). Ejecuta `php artisan migrate` para agregar `google_id` y permitir teléfono nulo solo para nuevas cuentas OAuth; la migración conserva los datos y teléfonos actuales.
 
+## Pagos con PayPal Sandbox
+
+Arranca la API en `8000` desde la raíz y el sitio en `8001` desde `cliente-laravel`. El sitio envía el Bearer de la sesión solo a la API propia. La API lee el total del pedido, guarda una referencia local y usa OAuth y Orders v2 para crear la orden en MXN. El retorno abre el resultado y envía un POST protegido con CSRF para verificar y, si corresponde, capturar. PayPal solo recibe las solicitudes del servidor. Los estados del pago y del pedido se registran por separado.
+
+1. En el [panel Sandbox](https://developer.paypal.com/developer/accounts), crea o selecciona una cuenta **Business** y otra **Personal**. En [Apps & Credentials](https://developer.paypal.com/dashboard/applications/sandbox), crea una aplicación **Sandbox** para la cuenta Business.
+2. En el `.env` de la API configura `PAYPAL_MODE=sandbox`, `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET` y `PAYPAL_RETURN_BASE_URL=http://127.0.0.1:8001`. Usa únicamente las credenciales de esa aplicación Sandbox. Ejecuta `php artisan config:clear` si la configuración estaba en caché. El cliente Laravel no necesita credenciales de PayPal.
+3. Si la tabla `pagos` no existe en tu instalación, aplica la migración `2026_12_01_000000_create_pagos_table.php` antes de usar el flujo. La cuenta Business debe poder recibir MXN. Inicia sesión en la tienda, confirma un pedido y abre **Mis pedidos → Pagar pedido**. Aprueba el importe con la cuenta Personal Sandbox. El comprobante aparecerá solo después de verificar la captura.
+
+| Operación | Ruta de la API |
+| --- | --- |
+| Crear o recuperar orden PayPal | `POST /api/clientes/pedidos/{id}/pago/paypal` |
+| Verificar y capturar | `POST /api/clientes/pedidos/{id}/pago/paypal/capturar` |
+| Consultar registro local | `GET /api/clientes/pedidos/{id}/pago` |
+
+Las tres rutas requieren Bearer de cliente. Los POST no reciben importes, IDs de PayPal ni datos del comprador. La API verifica la orden, importe y moneda registrados, y guarda el ID de la captura cuando PayPal la confirma. Si la respuesta se pierde, abre **Mis pagos → Consultar pago → Verificar pago**. Esa acción primero consulta la orden a PayPal y recupera una captura existente. No se añaden webhooks ni reembolsos automáticos. Una operación ambigua fuera de la ventana de reintento requiere revisar la orden en el panel Sandbox.
+
 ## API REST administrativa
 
 La aplicación está desarrollada en **PHP 8.2 o superior** con el framework **Laravel 12**. La API REST reutiliza los modelos y la conexión a la base de datos configurada en `.env`; verifica que `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` y `DB_PASSWORD` apunten a la misma base de datos del proyecto.

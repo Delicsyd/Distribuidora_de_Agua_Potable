@@ -56,6 +56,7 @@
                                 @if ($clienteAutenticado)
                                     <li><a class="dropdown-item" href="{{ route('cliente.profile') }}">Mi perfil</a></li>
                                     <li><a class="dropdown-item" href="{{ route('cliente.orders.index') }}">Mis pedidos</a></li>
+                                    <li><a class="dropdown-item" href="{{ route('cliente.orders.index', ['pagos' => 1]) }}">Mis pagos</a></li>
                                     <li>
                                         <form method="POST" action="{{ route('cliente.logout') }}">
                                             @csrf

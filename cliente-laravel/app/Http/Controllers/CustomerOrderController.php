@@ -164,7 +164,8 @@ class CustomerOrderController extends Controller
     public function index(Request $request): View|RedirectResponse
     {
         $page = max(1, $request->integer('page', 1));
-        $response = $this->api->orders($this->sessions->token($request), $page);
+        $paymentsOnly = $request->boolean('pagos');
+        $response = $this->api->orders($this->sessions->token($request), $page, $paymentsOnly);
         if ($denied = $this->denied($request, $response)) {
             return $denied;
         }
@@ -179,7 +180,7 @@ class CustomerOrderController extends Controller
         }
         $lastPage = $response->successful() ? max(1, (int) $response->json('last_page')) : 1;
 
-        return view('cliente.pedidos.index', compact('orders', 'page', 'lastPage'));
+        return view('cliente.pedidos.index', compact('orders', 'page', 'lastPage', 'paymentsOnly'));
     }
 
     public function show(Request $request, string $id): View|RedirectResponse

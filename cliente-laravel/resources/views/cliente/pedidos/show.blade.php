@@ -36,7 +36,17 @@
                     <div><dt>Método de pago</dt><dd>{{ $order['metodo_pago']['nombre'] ?? 'No disponible' }}</dd></div>
                     <div><dt>Descuento total</dt><dd>${{ number_format((float) $order['descuento'], 2) }} MXN</dd></div>
                     <div><dt>Total</dt><dd class="fw-bold">${{ number_format((float) $order['total'], 2) }} MXN</dd></div>
+                        <div><dt>Pago</dt><dd>@include('cliente.pedidos.pago-estado', ['payment' => $order['pago'] ?? null])</dd></div>
+                        @if (!empty($order['pago']['transaccion']))
+                            <div><dt>Transacción</dt><dd>{{ $order['pago']['transaccion'] }}</dd></div>
+                            <div><dt>Fecha de captura</dt><dd>{{ $order['pago']['capturado_at'] }}</dd></div>
+                        @endif
                 </dl>
+                    @if (!empty($order['pago']))
+                        <a class="btn btn-outline-water mb-2" href="{{ route('cliente.payments.show', $order['id']) }}">Consultar pago</a>
+                    @elseif (($order['estado_pedido'] ?? null) === 'confirmado' && (float) $order['total'] > 0)
+                        <a class="btn btn-water mb-2" href="{{ route('cliente.payments.show', $order['id']) }}">Pagar pedido</a>
+                    @endif
                 @if ($order['puede_cancelarse'])
                     <form method="POST" action="{{ route('cliente.orders.cancel', $order['id']) }}" data-order-submit data-confirm="¿Confirmas que quieres cancelar este pedido?">
                         @csrf

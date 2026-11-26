@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CatalogoApiController;
 use App\Http\Controllers\Api\CrudController;
 use App\Http\Controllers\Api\CustomerAccountController;
 use App\Http\Controllers\Api\CustomerOrderController;
+use App\Http\Controllers\Api\CustomerPaymentController;
 use App\Http\Middleware\RequireCustomerBearer;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,9 @@ Route::prefix('clientes')->name('api.customer.')->controller(CustomerAccountCont
         Route::get('/pedidos/{id}', [CustomerOrderController::class, 'show'])->whereNumber('id')->name('orders.show');
         Route::post('/pedidos/{id}/cancelacion', [CustomerOrderController::class, 'cancel'])->whereNumber('id')->name('orders.cancel');
         Route::get('/metodos-pago', [CustomerOrderController::class, 'paymentMethods'])->name('payment-methods');
+        Route::post('/pedidos/{id}/pago/paypal', [CustomerPaymentController::class, 'start'])->whereNumber('id')->name('payments.start');
+        Route::post('/pedidos/{id}/pago/paypal/capturar', [CustomerPaymentController::class, 'capture'])->whereNumber('id')->name('payments.capture');
+        Route::get('/pedidos/{id}/pago', [CustomerPaymentController::class, 'show'])->whereNumber('id')->name('payments.show');
     });
 });
 
