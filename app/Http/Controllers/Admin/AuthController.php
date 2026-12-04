@@ -3,17 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Administrador;
-use App\Services\AdminAccessService;
 use App\Services\AdminSessionService;
 use App\Services\ApiAdminService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
     public function __construct(
-        private AdminAccessService $adminAccess,
         private AdminSessionService $adminSession,
         private ApiAdminService $api
     ) {
@@ -67,18 +63,9 @@ class AuthController extends Controller
             ])->withInput($request->only('usuario'));
         }
 
-        $administrador = Administrador::with('rol')->find($administratorId);
-        if (! $this->adminAccess->canAccess($administrador)) {
-            $this->api->logout($token);
-
-            return back()->withErrors([
-                'usuario' => 'La cuenta no tiene permisos de administrador activos.',
-            ])->withInput($request->only('usuario'));
-        }
-
-        Auth::guard('admin')->login($administrador);
         $request->session()->regenerate();
         $request->session()->put('api_admin_token', $token);
+        $request->session()->put('api_admin_user', $respuesta->json('administrador'));
 
         return redirect()->route('admin.inicio');
     }

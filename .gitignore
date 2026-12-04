@@ -14,3 +14,7 @@ npm-debug.log
 yarn-error.log
 /.idea
 /.vscode
+
+/proyectos-separados/
+/cliente-laravel/
+/backup_distribuidora.sql

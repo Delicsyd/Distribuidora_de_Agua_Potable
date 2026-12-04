@@ -64,6 +64,7 @@ class Kernel extends HttpKernel
         'throttle' => \Illuminate\Routing\Middleware\ThrottleRequests::class,
         'verified' => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         'abilities' => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
+        'admin.remote' => \App\Http\Middleware\RequireRemoteAdministrator::class,
         'admin.active' => \App\Http\Middleware\EnsureActiveAdministrator::class,
     ];
 }

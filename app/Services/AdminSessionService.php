@@ -17,7 +17,7 @@ class AdminSessionService
             $this->api->logout();
         } finally {
             Auth::guard('admin')->logout();
-            $request->session()->forget(['api_admin_token', 'api_admin_token_id']);
+            $request->session()->forget(['api_admin_token', 'api_admin_token_id', 'api_admin_user']);
             $request->session()->invalidate();
             $request->session()->regenerateToken();
         }

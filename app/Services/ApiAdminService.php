@@ -25,6 +25,13 @@ class ApiAdminService
         );
     }
 
+    public function me(): Response
+    {
+        $url = rtrim((string) config('services.api_admin.url'), '/') . '/me';
+
+        return $this->solicitar(fn () => $this->cliente()->get($url));
+    }
+
     public function logout(?string $token = null): Response
     {
         $url = rtrim((string) config('services.api_admin.url'), '/') . '/logout';

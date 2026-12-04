@@ -11,9 +11,7 @@ use App\Http\Controllers\Admin\ProductoController as AdminProductoController;
 use App\Http\Controllers\Admin\ResourceController as AdminResourceController;
 use Illuminate\Http\Request;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/admin/login');
 Route::controller(AdminAuthController::class)
     ->prefix('admin')
     ->name('admin.')
@@ -26,16 +24,16 @@ Route::controller(AdminAuthController::class)
             ->name('autenticar');
 
         Route::post('/logout', 'logout')
-            ->middleware(['auth:admin', 'admin.active'])
+            ->middleware(['admin.remote'])
             ->name('logout');
 
         Route::get('/', function () {
             return view('admin.inicio');
-        })->middleware(['auth:admin', 'admin.active'])->name('inicio');
+        })->middleware(['admin.remote'])->name('inicio');
 
     });
 
-Route::middleware(['auth:admin', 'admin.active'])->group(function () {
+Route::middleware(['admin.remote'])->group(function () {
 //CONSULTAR PRODUCTOS MEDIANTE HTTP CLIENT
 Route::get('/admin/productos', [AdminProductoController::class, 'index'])
     ->name('admin.productos.index');
@@ -124,7 +122,7 @@ foreach ([
 }
 });
 
-Route::middleware(['auth:admin', 'admin.active'])->group(function () {
+Route::middleware(['admin.remote'])->group(function () {
     Route::redirect('/admin/listar', '/admin/administradores')->name('admin.listar');
     Route::redirect('/admin/crear', '/admin/administradores/crear')->name('admin.crear');
     Route::get('/admin/editar/{id}', fn (string $id) => redirect()->route(
@@ -160,7 +158,7 @@ foreach ([
     'roles',
     'usuarios',
 ] as $recurso) {
-    Route::middleware(['auth:admin', 'admin.active'])
+    Route::middleware(['admin.remote'])
         ->prefix($recurso)->name($recurso.'.')->group(function () use ($recurso) {
         Route::get('/', function () use ($recurso) {
             return app(AdminResourceController::class)->index($recurso);
@@ -221,15 +219,6 @@ Route::post('/login', [AdminAuthController::class, 'autenticar'])
     ->middleware('throttle:10,1')
     ->name('login.procesar');
 Route::post('/logout', [AdminAuthController::class, 'logout'])
-    ->middleware(['auth:admin', 'admin.active'])
+    ->middleware(['admin.remote'])
     ->name('logout');
 
-Route::get('/cliente/login', [GoogleController::class, 'login'])->name('cliente.login');
-Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('google.login');
-Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('google.callback');
-Route::post('/cliente/logout', [GoogleController::class, 'logout'])
-    ->middleware('auth:cliente')
-    ->name('cliente.logout');
-Route::get('/catalogo', [CatalogoController::class, 'index'])->name('catalogo.index');
-
-Route::get('/catalogo/{id}', [CatalogoController::class, 'detalle'])->name('catalogo.detalle');
